@@ -1,7 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { fetchEvaluationCases, fetchEvaluationResults, runEvaluation, seedEvaluationCases } from "@/lib/api";
+import {
+  fetchEvaluationCases,
+  fetchEvaluationResults,
+  getEvaluationExportUrl,
+  runEvaluation,
+  seedEvaluationCases,
+} from "@/lib/api";
 
 interface EvalCase {
   case_id: string;
@@ -16,6 +22,7 @@ interface Metrics {
   recall_at_k: number;
   precision_at_k: number;
   mrr: number;
+  groundedness: number;
   answer_correctness: number;
   citation_accuracy: number;
   supersession_accuracy: number;
@@ -23,8 +30,36 @@ interface Metrics {
   latency_ms: number;
 }
 
+function aggregateMetrics(rows: Array<{ metrics: Metrics }>): Metrics {
+  const n = rows.length;
+  const zero: Metrics = {
+    recall_at_k: 0,
+    precision_at_k: 0,
+    mrr: 0,
+    groundedness: 0,
+    answer_correctness: 0,
+    citation_accuracy: 0,
+    supersession_accuracy: 0,
+    cross_document_accuracy: 0,
+    latency_ms: 0,
+  };
+  if (n === 0) return zero;
+  return rows.reduce((acc, r) => {
+    acc.recall_at_k += (r.metrics.recall_at_k || 0) / n;
+    acc.precision_at_k += (r.metrics.precision_at_k || 0) / n;
+    acc.mrr += (r.metrics.mrr || 0) / n;
+    acc.groundedness += (r.metrics.groundedness || 0) / n;
+    acc.answer_correctness += (r.metrics.answer_correctness || 0) / n;
+    acc.citation_accuracy += (r.metrics.citation_accuracy || 0) / n;
+    acc.supersession_accuracy += (r.metrics.supersession_accuracy || 0) / n;
+    acc.cross_document_accuracy += (r.metrics.cross_document_accuracy || 0) / n;
+    acc.latency_ms += (r.metrics.latency_ms || 0) / n;
+    return acc;
+  }, zero);
+}
+
 function MetricBar({ label, value }: { label: string; value: number }) {
-  const pct = Math.round(value * 100);
+  const pct = Math.round((value || 0) * 100);
   const color = value >= 0.7 ? "#10b981" : value >= 0.4 ? "#f59e0b" : "#ef4444";
   return (
     <div className="mb-3">
@@ -33,10 +68,7 @@ function MetricBar({ label, value }: { label: string; value: number }) {
         <span style={{ color }} className="font-bold">{pct}%</span>
       </div>
       <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
-        <div
-          className="h-full rounded-full transition-all duration-700"
-          style={{ width: `${pct}%`, background: color }}
-        />
+        <div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, background: color }} />
       </div>
     </div>
   );
@@ -52,45 +84,36 @@ const TYPE_COLORS: Record<string, string> = {
   TABLE_QUESTION: "#ec4899",
   INSUFFICIENT_EVIDENCE: "#64748b",
   SECTION_RETRIEVAL: "#f97316",
+  CONTRADICTION_DRIFT: "#f43f5e",
+  GUIDANCE_VS_BINDING: "#eab308",
 };
 
 export default function EvaluationPage() {
   const [cases, setCases] = useState<EvalCase[]>([]);
-  const [results, setResults] = useState<{ regulens?: { metrics: Metrics }; naive_rag?: { metrics: Metrics } }>({});
+  const [results, setResults] = useState<{ regulens?: { metrics: Metrics; count: number }; naive_rag?: { metrics: Metrics; count: number } }>({});
   const [loading, setLoading] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [runSystem, setRunSystem] = useState("both");
-
-  useEffect(() => {
-    fetchEvaluationCases().then((d) => setCases(d.cases || []));
-    loadResults();
-  }, []);
 
   const loadResults = async () => {
     const [rl, nr] = await Promise.allSettled([
       fetchEvaluationResults("regulens"),
       fetchEvaluationResults("naive_rag"),
     ]);
-    const res: { regulens?: { metrics: Metrics }; naive_rag?: { metrics: Metrics } } = {};
+    const res: { regulens?: { metrics: Metrics; count: number }; naive_rag?: { metrics: Metrics; count: number } } = {};
     if (rl.status === "fulfilled" && rl.value.results?.length > 0) {
-      const metrics = rl.value.results.reduce(
-        (acc: Metrics, r: { metrics: Metrics }) => {
-          acc.recall_at_k += r.metrics.recall_at_k / rl.value.results.length;
-          acc.precision_at_k += r.metrics.precision_at_k / rl.value.results.length;
-          acc.mrr += r.metrics.mrr / rl.value.results.length;
-          acc.answer_correctness += r.metrics.answer_correctness / rl.value.results.length;
-          acc.citation_accuracy += r.metrics.citation_accuracy / rl.value.results.length;
-          acc.supersession_accuracy += r.metrics.supersession_accuracy / rl.value.results.length;
-          acc.cross_document_accuracy += r.metrics.cross_document_accuracy / rl.value.results.length;
-          acc.latency_ms += r.metrics.latency_ms / rl.value.results.length;
-          return acc;
-        },
-        { recall_at_k: 0, precision_at_k: 0, mrr: 0, answer_correctness: 0, citation_accuracy: 0, supersession_accuracy: 0, cross_document_accuracy: 0, latency_ms: 0 } as Metrics
-      );
-      res.regulens = { metrics };
+      res.regulens = { metrics: aggregateMetrics(rl.value.results), count: rl.value.results.length };
+    }
+    if (nr.status === "fulfilled" && nr.value.results?.length > 0) {
+      res.naive_rag = { metrics: aggregateMetrics(nr.value.results), count: nr.value.results.length };
     }
     setResults(res);
   };
+
+  useEffect(() => {
+    fetchEvaluationCases().then((d) => setCases(d.cases || [])).catch(() => {});
+    loadResults();
+  }, []);
 
   const handleSeed = async () => {
     setSeeding(true);
@@ -114,19 +137,29 @@ export default function EvaluationPage() {
 
   return (
     <div className="p-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-black mb-2">
-          <span className="gradient-text">Evaluation Dashboard</span>
-        </h1>
-        <p style={{ color: "#94a3b8" }}>
-          Benchmark ReguLens vs Naive RAG across {cases.length} evaluation cases.
-        </p>
+      <div className="flex items-start justify-between flex-wrap gap-4 mb-8">
+        <div>
+          <h1 className="text-3xl font-black mb-2">
+            <span className="gradient-text">Golden RBI Evaluation</span>
+          </h1>
+          <p style={{ color: "#94a3b8" }}>
+            Benchmark ReguLens vs Naive RAG across {cases.length} real-RBI Q&amp;A and contradiction cases (Recall@K, Groundedness, Latency).
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <a href={getEvaluationExportUrl("markdown")} className="btn-secondary" target="_blank" rel="noreferrer">
+            Export (MD)
+          </a>
+          <a href={getEvaluationExportUrl("json")} className="btn-secondary" target="_blank" rel="noreferrer">
+            Export (JSON)
+          </a>
+        </div>
       </div>
 
       {/* Actions */}
-      <div className="glass-card p-5 flex items-center gap-4 mb-6">
+      <div className="glass-card p-5 flex items-center gap-4 mb-6 flex-wrap">
         <button className="btn-secondary" onClick={handleSeed} disabled={seeding}>
-          {seeding ? "Seeding…" : "Seed Evaluation Cases"}
+          {seeding ? "Seeding…" : "Seed Golden RBI Cases"}
         </button>
         <select
           className="search-input px-4 py-2 text-sm"
@@ -146,48 +179,53 @@ export default function EvaluationPage() {
       </div>
 
       {/* Metrics comparison */}
-      {results.regulens && (
+      {(results.regulens || results.naive_rag) && (
         <div className="grid grid-cols-2 gap-4 mb-6">
-          <div className="glass-card p-6">
-            <h2 className="font-bold text-white mb-4 flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full" style={{ background: "#6366f1" }} />
-              ReguLens Metrics
-            </h2>
-            <MetricBar label="Recall@K" value={results.regulens.metrics.recall_at_k} />
-            <MetricBar label="Precision@K" value={results.regulens.metrics.precision_at_k} />
-            <MetricBar label="MRR" value={results.regulens.metrics.mrr} />
-            <MetricBar label="Answer Correctness" value={results.regulens.metrics.answer_correctness} />
-            <MetricBar label="Citation Accuracy" value={results.regulens.metrics.citation_accuracy} />
-            <MetricBar label="Supersession Accuracy" value={results.regulens.metrics.supersession_accuracy} />
-            <MetricBar label="Cross-Doc Accuracy" value={results.regulens.metrics.cross_document_accuracy} />
-            <p className="text-xs mt-2" style={{ color: "#64748b" }}>
-              Avg latency: {results.regulens.metrics.latency_ms.toFixed(0)}ms
-            </p>
-          </div>
+          {results.regulens ? (
+            <div className="glass-card p-6">
+              <h2 className="font-bold text-white mb-4 flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full" style={{ background: "#6366f1" }} />
+                ReguLens ({results.regulens.count} cases)
+              </h2>
+              <MetricBar label="Recall@K" value={results.regulens.metrics.recall_at_k} />
+              <MetricBar label="Precision@K" value={results.regulens.metrics.precision_at_k} />
+              <MetricBar label="MRR" value={results.regulens.metrics.mrr} />
+              <MetricBar label="Groundedness" value={results.regulens.metrics.groundedness} />
+              <MetricBar label="Answer Correctness" value={results.regulens.metrics.answer_correctness} />
+              <MetricBar label="Citation Accuracy" value={results.regulens.metrics.citation_accuracy} />
+              <MetricBar label="Supersession / Drift Acc." value={results.regulens.metrics.supersession_accuracy} />
+              <p className="text-xs mt-2" style={{ color: "#06b6d4" }}>
+                Avg latency: {results.regulens.metrics.latency_ms.toFixed(1)}ms
+              </p>
+            </div>
+          ) : <div className="glass-card p-6 text-center"><p style={{ color: "#64748b" }}>Run ReguLens evaluation</p></div>}
 
           {results.naive_rag ? (
             <div className="glass-card p-6">
               <h2 className="font-bold text-white mb-4 flex items-center gap-2">
                 <span className="w-3 h-3 rounded-full" style={{ background: "#64748b" }} />
-                Naive RAG Metrics
+                Naive RAG Baseline ({results.naive_rag.count} cases)
               </h2>
               <MetricBar label="Recall@K" value={results.naive_rag.metrics.recall_at_k} />
               <MetricBar label="Precision@K" value={results.naive_rag.metrics.precision_at_k} />
               <MetricBar label="MRR" value={results.naive_rag.metrics.mrr} />
+              <MetricBar label="Groundedness" value={results.naive_rag.metrics.groundedness} />
               <MetricBar label="Answer Correctness" value={results.naive_rag.metrics.answer_correctness} />
               <MetricBar label="Citation Accuracy" value={results.naive_rag.metrics.citation_accuracy} />
-              <MetricBar label="Supersession Accuracy" value={results.naive_rag.metrics.supersession_accuracy} />
-              <MetricBar label="Cross-Doc Accuracy" value={results.naive_rag.metrics.cross_document_accuracy} />
+              <MetricBar label="Supersession / Drift Acc." value={results.naive_rag.metrics.supersession_accuracy} />
+              <p className="text-xs mt-2" style={{ color: "#94a3b8" }}>
+                Avg latency: {results.naive_rag.metrics.latency_ms.toFixed(1)}ms
+              </p>
             </div>
           ) : (
-            <div className="glass-card p-6 text-center" style={{ opacity: 0.5 }}>
+            <div className="glass-card p-6 text-center" style={{ opacity: 0.6 }}>
               <p style={{ color: "#64748b" }}>Run naive_rag evaluation to compare</p>
             </div>
           )}
         </div>
       )}
 
-      {/* Case breakdown by type */}
+      {/* Case breakdown */}
       <div className="glass-card p-6 mb-6">
         <h2 className="font-bold text-white mb-4">Cases by Question Type</h2>
         <div className="flex flex-wrap gap-2">
@@ -209,7 +247,7 @@ export default function EvaluationPage() {
 
       {/* Case list */}
       <div className="glass-card p-6">
-        <h2 className="font-bold text-white mb-4">Evaluation Cases ({cases.length})</h2>
+        <h2 className="font-bold text-white mb-4">Golden Evaluation Cases ({cases.length})</h2>
         <div className="space-y-2">
           {cases.map((c) => (
             <div
@@ -217,32 +255,22 @@ export default function EvaluationPage() {
               className="p-4 rounded-lg"
               style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}
             >
-              <div className="flex items-start justify-between">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-xs font-mono" style={{ color: "#6366f1" }}>{c.case_id}</span>
-                    <span
-                      className="text-xs px-2 py-0.5 rounded"
-                      style={{
-                        background: `${TYPE_COLORS[c.question_type] || "#64748b"}18`,
-                        color: TYPE_COLORS[c.question_type] || "#64748b",
-                      }}
-                    >
-                      {c.question_type.replace(/_/g, " ")}
-                    </span>
-                    {c.requires_supersession_reasoning && (
-                      <span className="text-xs px-2 py-0.5 rounded" style={{ background: "rgba(239,68,68,0.1)", color: "#ef4444" }}>
-                        Supersession
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-sm text-white">{c.question}</p>
-                  <p className="text-xs mt-1 italic" style={{ color: "#64748b" }}>
-                    Expected: {c.expected_answer.substring(0, 80)}
-                    {c.expected_answer.length > 80 && "…"}
-                  </p>
-                </div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-xs font-mono" style={{ color: "#6366f1" }}>{c.case_id}</span>
+                <span
+                  className="text-xs px-2 py-0.5 rounded"
+                  style={{
+                    background: `${TYPE_COLORS[c.question_type] || "#64748b"}18`,
+                    color: TYPE_COLORS[c.question_type] || "#64748b",
+                  }}
+                >
+                  {c.question_type.replace(/_/g, " ")}
+                </span>
               </div>
+              <p className="text-sm text-white">{c.question}</p>
+              <p className="text-xs mt-1 italic" style={{ color: "#64748b" }}>
+                Expected: {c.expected_answer}
+              </p>
             </div>
           ))}
         </div>

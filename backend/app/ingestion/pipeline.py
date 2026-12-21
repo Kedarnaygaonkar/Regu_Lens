@@ -2,15 +2,12 @@
 ReguLens Document Ingestion Pipeline.
 
 Implements the full pipeline:
-    PDF → extract → detect structure → chunk → detect duplicates →
-    detect relationships → embed → store in MongoDB Atlas
-
-The pipeline is idempotent — uploading the same PDF twice will not
-create duplicate documents (enforced by content_hash).
+    PDF / Poster Image → extract (with OCR fallback) → detect structure → chunk →
+    store normalized RBI metadata (doc_title, source_type, binding_status, source_url,
+    effective_date, page_number, section_heading) → embed → store in MongoDB
 """
 from __future__ import annotations
 
-import logging
 import os
 import shutil
 import time
@@ -21,15 +18,20 @@ from typing import Any, Dict, List, Optional
 
 from app.config import get_settings
 from app.database import Collections, get_sync_db
-from app.ingestion.pdf_extractor import ExtractedDocument, extract_pdf
-from app.ingestion.structure_detector import DetectedSection, detect_structure
 from app.ingestion.chunker import structure_aware_chunk
 from app.ingestion.naive_chunker import naive_chunk_text
+from app.ingestion.pdf_extractor import ExtractedDocument, extract_document
+from app.ingestion.structure_detector import DetectedSection, detect_structure
 from app.models.chunk import ChunkModel
-from app.models.document import DocumentCreate, DocumentModel, DocumentStatus
+from app.models.document import (
+    DocumentCreate,
+    DocumentModel,
+    infer_source_and_binding,
+)
 from app.models.section import SectionModel
 from app.utils.hashing import file_sha256, sha256_hash
 from app.utils.logging import get_logger
+from app.utils.text_utils import detect_circular_references
 
 logger = get_logger(__name__)
 
@@ -41,6 +43,10 @@ class IngestionResult:
         self.sections_created: int = 0
         self.chunks_created: int = 0
         self.naive_chunks_created: int = 0
+        self.extraction_method: str = "pymupdf"
+        self.ocr_pages: List[int] = []
+        self.source_type: str = "circular"
+        self.binding_status: str = "binding"
         self.elapsed_seconds: float = 0.0
         self.errors: List[str] = []
         self.warnings: List[str] = []
@@ -52,30 +58,30 @@ class IngestionResult:
             "sections_created": self.sections_created,
             "chunks_created": self.chunks_created,
             "naive_chunks_created": self.naive_chunks_created,
+            "extraction_method": self.extraction_method,
+            "ocr_pages": self.ocr_pages,
+            "source_type": self.source_type,
+            "binding_status": self.binding_status,
             "elapsed_seconds": round(self.elapsed_seconds, 2),
             "errors": self.errors,
             "warnings": self.warnings,
         }
 
 
-def _save_upload(pdf_path: str, upload_dir: str) -> str:
-    """Copy uploaded PDF to the upload directory and return stored path."""
+def _save_upload(file_path: str, upload_dir: str, content_hash: str) -> str:
+    """Copy uploaded file to the upload directory using hash-prefixed filename."""
     os.makedirs(upload_dir, exist_ok=True)
-    filename = Path(pdf_path).name
-    dest = os.path.join(upload_dir, filename)
-    if pdf_path != dest:
-        shutil.copy2(pdf_path, dest)
+    orig_name = Path(file_path).name
+    dest = os.path.join(upload_dir, f"{content_hash[:10]}_{orig_name}")
+    if os.path.abspath(file_path) != os.path.abspath(dest):
+        shutil.copy2(file_path, dest)
     return dest
 
 
-def _store_document(
-    db,
-    doc_model: DocumentModel,
-) -> str:
-    """Upsert document record. Returns the document_id."""
+def _store_document(db, doc_model: DocumentModel):
+    """Store document record if content_hash is new. Returns (document_id, was_duplicate)."""
     col = db[Collections.DOCUMENTS]
     doc_dict = doc_model.model_dump()
-    # Use content_hash for idempotency
     existing = col.find_one({"content_hash": doc_model.content_hash})
     if existing:
         logger.info(f"Document already exists (content_hash match): {existing['document_id']}")
@@ -90,10 +96,7 @@ def _store_sections(
     document_id: str,
     sections: List[DetectedSection],
 ) -> Dict[str, str]:
-    """
-    Store detected sections. Returns a map of section_number → section_id.
-    Skips sections whose content_hash already exists for this document.
-    """
+    """Store detected sections. Returns a map of section_number → section_id."""
     col = db[Collections.SECTIONS]
     section_id_map: Dict[str, str] = {}
 
@@ -101,7 +104,6 @@ def _store_sections(
         section_id = str(uuid.uuid4())
         content_hash = sha256_hash(sec.text)
 
-        # Check existing
         existing = col.find_one({"document_id": document_id, "content_hash": content_hash})
         if existing:
             section_id_map[sec.section_number] = existing["section_id"]
@@ -109,10 +111,13 @@ def _store_sections(
 
         sec_model = SectionModel(
             section_id=section_id,
+            id=section_id,
             document_id=document_id,
             section_number=sec.section_number,
             section_title=sec.section_title,
-            parent_section_id=None,  # Will be resolved post-insert
+            parent_section_id=None,
+            parent_section=sec.section_path,
+            page_number=sec.page_start,
             page_start=sec.page_start,
             page_end=sec.page_end,
             section_path=sec.section_path,
@@ -121,11 +126,15 @@ def _store_sections(
             footnotes=sec.footnotes,
             references=sec.references,
             content_hash=content_hash,
+            metadata={
+                "page_number": sec.page_start,
+                "section_heading": f"§{sec.section_number} {sec.section_title}".strip(),
+                "parent_heading_title": sec.parent_heading_title,
+            },
         )
         col.insert_one(sec_model.model_dump())
         section_id_map[sec.section_number] = section_id
 
-    # Resolve parent_section_id
     for sec in sections:
         if sec.parent_section_number and sec.parent_section_number in section_id_map:
             parent_id = section_id_map[sec.parent_section_number]
@@ -149,7 +158,12 @@ def _store_chunks(db, chunks: List[ChunkModel]) -> int:
         )
         if existing:
             continue
-        col.insert_one(chunk.model_dump())
+        doc = chunk.model_dump()
+        # Promote normalized RBI retrieval metadata onto top-level & metadata for fast indexing
+        meta = doc.get("metadata") or {}
+        doc["source_type"] = meta.get("source_type")
+        doc["binding_status"] = meta.get("binding_status")
+        col.insert_one(doc)
         stored += 1
     return stored
 
@@ -159,20 +173,12 @@ def ingest_pdf(
     document_meta: DocumentCreate,
     use_structure_aware: bool = True,
     also_create_naive_chunks: bool = True,
-    embedding_provider=None,  # Injected after embedding module is ready
+    embedding_provider=None,
+    enable_ocr: bool = True,
+    document_id_override: Optional[str] = None,
 ) -> IngestionResult:
     """
-    Main ingestion entry point.
-
-    Args:
-        pdf_path: Path to the PDF file.
-        document_meta: User-supplied metadata (title, issuer, etc.).
-        use_structure_aware: If True, create structure-aware chunks.
-        also_create_naive_chunks: If True, also create naive chunks (for System A comparison).
-        embedding_provider: Optional embedding provider (skipped if None).
-
-    Returns:
-        IngestionResult with statistics.
+    Main ingestion entry point (supports PDFs, scanned brochures, and poster images).
     """
     result = IngestionResult()
     start_time = time.time()
@@ -180,58 +186,86 @@ def ingest_pdf(
     db = get_sync_db()
 
     try:
-        # ── Step 1: Compute file hash ────────────────────────────────────────
         logger.info(f"Starting ingestion: {pdf_path}")
         content_hash = file_sha256(pdf_path)
 
-        # ── Step 2: Check for exact duplicate ────────────────────────────────
+        source_type, binding_status = infer_source_and_binding(
+            document_meta.document_type,
+            document_meta.source_type,
+            document_meta.binding_status,
+        )
+        result.source_type = source_type
+        result.binding_status = binding_status
+
         existing = db[Collections.DOCUMENTS].find_one({"content_hash": content_hash})
         if existing:
             logger.info(f"Exact duplicate detected: {existing['document_id']}")
             result.document_id = existing["document_id"]
             result.was_duplicate = True
+            result.extraction_method = existing.get("metadata", {}).get("extraction_method", "pymupdf")
+            result.source_type = existing.get("source_type", source_type)
+            result.binding_status = existing.get("binding_status", binding_status)
             result.elapsed_seconds = time.time() - start_time
             return result
 
-        # ── Step 3: Save file ─────────────────────────────────────────────────
-        stored_path = _save_upload(pdf_path, settings.upload_dir)
+        stored_path = _save_upload(pdf_path, settings.upload_dir, content_hash)
 
-        # ── Step 4: Extract PDF ───────────────────────────────────────────────
-        extracted: ExtractedDocument = extract_pdf(pdf_path)
+        extracted: ExtractedDocument = extract_document(pdf_path, enable_ocr=enable_ocr)
+        result.extraction_method = extracted.extraction_method
+        result.ocr_pages = extracted.ocr_pages
 
         if extracted.is_empty:
-            result.errors.append("PDF extraction yielded empty text")
+            result.errors.append("Document extraction yielded empty text (try installing Tesseract OCR for image-only files)")
             result.elapsed_seconds = time.time() - start_time
             return result
 
-        # ── Step 5: Detect structure ──────────────────────────────────────────
         sections: List[DetectedSection] = detect_structure(extracted)
+        detected_refs = detect_circular_references(extracted.full_text)
 
-        # ── Step 6: Create document record ────────────────────────────────────
-        document_id = str(uuid.uuid4())
-        
-        # Derive summary from first ~500 chars of text
-        summary = (extracted.full_text[:500] + "…") if len(extracted.full_text) > 500 else extracted.full_text
+        document_id = document_id_override or str(uuid.uuid4())
+        doc_title = document_meta.title or extracted.metadata.get("title") or extracted.filename
+        summary = (
+            (extracted.full_text[:500] + "…")
+            if len(extracted.full_text) > 500
+            else extracted.full_text
+        )
 
         doc_model = DocumentModel(
             document_id=document_id,
-            title=document_meta.title or extracted.metadata.get("title", extracted.filename),
+            id=document_id,
+            title=doc_title,
+            doc_title=doc_title,
+            source=document_meta.source or source_type,
             issuer=document_meta.issuer,
             document_type=document_meta.document_type,
+            source_type=source_type,
+            binding_status=binding_status,
             source_url=document_meta.source_url,
-            original_filename=extracted.filename,
+            original_filename=document_meta.original_filename or extracted.filename,
             publication_date=document_meta.publication_date,
             effective_date=document_meta.effective_date,
             version=document_meta.version,
             status=document_meta.status,
+            supersedes_document_id=document_meta.supersedes_document_id,
             summary=summary,
             file_path=stored_path,
             content_hash=content_hash,
             metadata={
                 **document_meta.metadata,
+                "doc_title": doc_title,
+                "source_type": source_type,
+                "binding_status": binding_status,
+                "source_url": document_meta.source_url,
+                "effective_date": (
+                    document_meta.effective_date.isoformat()
+                    if isinstance(document_meta.effective_date, datetime)
+                    else document_meta.effective_date
+                ),
                 "pdf_metadata": extracted.metadata,
                 "total_pages": extracted.total_pages,
                 "extraction_method": extracted.extraction_method,
+                "ocr_pages": extracted.ocr_pages,
+                "detected_references": detected_refs[:30],
             },
         )
 
@@ -244,11 +278,25 @@ def ingest_pdf(
 
         result.document_id = document_id
 
-        # ── Step 7: Store sections ────────────────────────────────────────────
         section_id_map = _store_sections(db, document_id, sections)
         result.sections_created = len(section_id_map)
 
-        # ── Step 8: Create structure-aware chunks ─────────────────────────────
+        eff_iso = (
+            document_meta.effective_date.isoformat()
+            if isinstance(document_meta.effective_date, datetime)
+            else None
+        )
+
+        common_chunk_meta = {
+            "doc_title": doc_title,
+            "issuer": document_meta.issuer,
+            "document_type": document_meta.document_type.value,
+            "source_type": source_type,
+            "binding_status": binding_status,
+            "source_url": document_meta.source_url,
+            "effective_date": eff_iso,
+        }
+
         if use_structure_aware:
             struct_chunks = structure_aware_chunk(
                 sections=sections,
@@ -258,13 +306,16 @@ def ingest_pdf(
                 document_status=document_meta.status.value,
                 effective_date=document_meta.effective_date,
             )
-            # Mark these as structure-aware
             for c in struct_chunks:
-                c.metadata["chunking_strategy"] = "structure_aware"
-            stored = _store_chunks(db, struct_chunks)
-            result.chunks_created = stored
+                heading = f"§{c.section_number} {c.section_title}".strip() if c.section_number else (c.section_title or "")
+                c.metadata.update({
+                    **common_chunk_meta,
+                    "chunking_strategy": "structure_aware",
+                    "page_number": c.page_number or c.page_start,
+                    "section_heading": heading,
+                })
+            result.chunks_created = _store_chunks(db, struct_chunks)
 
-        # ── Step 9: Create naive chunks (for System A) ────────────────────────
         if also_create_naive_chunks:
             naive_chunks = naive_chunk_text(
                 text=extracted.full_text,
@@ -274,21 +325,25 @@ def ingest_pdf(
                 document_status=document_meta.status.value,
             )
             for c in naive_chunks:
-                c.metadata["chunking_strategy"] = "naive"
-                # Mark different content_hash to avoid collision with structure chunks
+                c.metadata.update({
+                    **common_chunk_meta,
+                    "chunking_strategy": "naive",
+                    "page_number": c.page_start,
+                    "section_heading": "",
+                })
                 c.content_hash = sha256_hash(c.text + ":naive")
-            stored_naive = _store_chunks(db, naive_chunks)
-            result.naive_chunks_created = stored_naive
+            result.naive_chunks_created = _store_chunks(db, naive_chunks)
 
-        # ── Step 10: Generate embeddings (if provider available) ──────────────
         if embedding_provider is not None:
             _embed_chunks(db, document_id, embedding_provider, strategy="structure_aware")
+            if also_create_naive_chunks:
+                _embed_chunks(db, document_id, embedding_provider, strategy="naive")
 
         result.elapsed_seconds = time.time() - start_time
         logger.info(
-            f"Ingestion complete: doc_id={document_id}, "
-            f"sections={result.sections_created}, "
-            f"chunks={result.chunks_created}, "
+            f"Ingestion complete: doc_id={document_id}, source_type={source_type}, "
+            f"binding={binding_status}, method={result.extraction_method}, "
+            f"sections={result.sections_created}, chunks={result.chunks_created}, "
             f"elapsed={result.elapsed_seconds:.2f}s"
         )
         return result
@@ -300,37 +355,39 @@ def ingest_pdf(
         return result
 
 
-def _embed_chunks(db, document_id: str, embedding_provider, strategy: str = "structure_aware") -> None:
+def _embed_chunks(
+    db,
+    document_id: str,
+    embedding_provider,
+    strategy: str = "structure_aware",
+) -> None:
     """Generate and store embeddings for un-embedded chunks of a document."""
     col = db[Collections.CHUNKS]
-    chunks_cursor = col.find(
-        {
-            "document_id": document_id,
-            "embedding": None,
-            "metadata.chunking_strategy": strategy,
-        }
+    chunks = list(
+        col.find(
+            {
+                "document_id": document_id,
+                "embedding": None,
+                "metadata.chunking_strategy": strategy,
+            }
+        )
     )
-    chunks = list(chunks_cursor)
     if not chunks:
         return
 
     texts = [c["text"] for c in chunks]
-    logger.info(f"Embedding {len(texts)} chunks for document {document_id}")
+    logger.info(f"Embedding {len(texts)} ({strategy}) chunks for document {document_id}")
 
-    try:
-        embeddings = embedding_provider.embed_texts(texts)
-        for chunk_doc, embedding in zip(chunks, embeddings):
-            col.update_one(
-                {"chunk_id": chunk_doc["chunk_id"]},
-                {
-                    "$set": {
-                        "embedding": embedding,
-                        "embedding_model": embedding_provider.model_name,
-                        "embedding_version": "1.0",
-                    }
-                },
-            )
-        logger.info(f"Stored {len(embeddings)} embeddings for document {document_id}")
-    except Exception as e:
-        logger.error(f"Embedding failed for document {document_id}: {e}")
-        raise
+    embeddings = embedding_provider.embed_texts(texts)
+    for chunk_doc, embedding in zip(chunks, embeddings):
+        col.update_one(
+            {"chunk_id": chunk_doc["chunk_id"]},
+            {
+                "$set": {
+                    "embedding": embedding,
+                    "embedding_model": embedding_provider.model_name,
+                    "embedding_version": "1.0",
+                }
+            },
+        )
+    logger.info(f"Stored {len(embeddings)} embeddings for document {document_id} ({strategy})")

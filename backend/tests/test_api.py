@@ -12,9 +12,18 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from dotenv import load_dotenv
 load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env"))
 
+# Use isolated mongomock unless a live MONGODB_URI test env is explicitly opted in
+os.environ.setdefault("STORAGE_BACKEND", "mongomock")
+os.environ.setdefault("EMBEDDING_PROVIDER", "local")
+os.environ.setdefault("LLM_PROVIDER", "local_extractive")
+
 
 @pytest.fixture(scope="module")
 def client():
+    from app.config import get_settings
+    from app.database import reset_clients
+    get_settings.cache_clear()
+    reset_clients()
     from app.main import app
     with TestClient(app) as c:
         yield c

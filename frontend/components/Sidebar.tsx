@@ -10,6 +10,7 @@ const navItems = [
   { href: "/search", label: "Search", icon: "◎" },
   { href: "/ask", label: "Ask AI", icon: "◈" },
   { href: "/relationships", label: "Relationships", icon: "◇" },
+  { href: "/detection", label: "Drift & Audit", icon: "△" },
   { href: "/evaluation", label: "Evaluation", icon: "◉" },
 ];
 
@@ -25,7 +26,6 @@ export function Sidebar() {
         borderColor: "rgba(99, 102, 241, 0.15)",
       }}
     >
-      {/* Logo */}
       <div className="p-6 border-b" style={{ borderColor: "rgba(99, 102, 241, 0.15)" }}>
         <div className="flex items-center gap-3">
           <div
@@ -43,10 +43,12 @@ export function Sidebar() {
         </div>
       </div>
 
-      {/* Navigation */}
       <nav className="flex-1 p-3 space-y-1 overflow-auto">
         {navItems.map((item) => {
-          const isActive = pathname === item.href;
+          const isActive =
+            item.href === "/"
+              ? pathname === "/"
+              : pathname === item.href || pathname.startsWith(item.href + "/");
           return (
             <Link
               key={item.href}
@@ -60,17 +62,13 @@ export function Sidebar() {
         })}
       </nav>
 
-      {/* Footer */}
       <div className="p-4 border-t" style={{ borderColor: "rgba(99, 102, 241, 0.15)" }}>
-        <div
-          className="rounded-lg p-3"
-          style={{ background: "rgba(99, 102, 241, 0.08)" }}
-        >
+        <div className="rounded-lg p-3" style={{ background: "rgba(99, 102, 241, 0.08)" }}>
           <p className="text-xs font-semibold mb-1" style={{ color: "#6366f1" }}>
-            ReguLens v1.0
+            ReguLens v1.1
           </p>
           <p className="text-xs" style={{ color: "#64748b" }}>
-            RBI · SEBI · IRDAI
+            RBI Corpus · Citation-Locked
           </p>
         </div>
       </div>

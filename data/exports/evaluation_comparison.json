@@ -1,0 +1,146 @@
+{
+  "generated_at": "2026-12-21T08:11:46.343669+00:00",
+  "corpus_docs": 8,
+  "sections": 692,
+  "structure_aware_chunks": 1151,
+  "naive_chunks_500_100": 512,
+  "ingest_total_seconds": 186.74,
+  "exact_duplicate_groups": 36,
+  "near_duplicate_groups": 24,
+  "auto_links_processed": 0,
+  "evaluation_cases": 15,
+  "summary": {
+    "regulens": {
+      "total_cases": 15,
+      "metrics": {
+        "recall_at_k": 0.9,
+        "precision_at_k": 0.5389,
+        "mrr": 0.95,
+        "groundedness": 0.5909,
+        "answer_correctness": 0.7,
+        "citation_accuracy": 0.7,
+        "supersession_accuracy": 0.9,
+        "cross_document_accuracy": 1.0,
+        "latency_ms": 324.83
+      }
+    },
+    "naive_rag": {
+      "total_cases": 15,
+      "metrics": {
+        "recall_at_k": 0.9,
+        "precision_at_k": 0.4833,
+        "mrr": 0.9333,
+        "groundedness": 0.0,
+        "answer_correctness": 0.2667,
+        "citation_accuracy": 0.0,
+        "supersession_accuracy": 0.0,
+        "cross_document_accuracy": 1.0,
+        "latency_ms": 94.28
+      }
+    }
+  },
+  "per_category": {
+    "regulens": {
+      "CITATION": {
+        "count": 2,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.5,
+        "citation_accuracy": 1.0,
+        "groundedness": 0.6749
+      },
+      "CROSS_DOCUMENT": {
+        "count": 3,
+        "recall_at_k": 0.6667,
+        "precision_at_k": 0.6111,
+        "citation_accuracy": 0.5,
+        "groundedness": 0.6995
+      },
+      "GUIDANCE_VS_BINDING": {
+        "count": 1,
+        "recall_at_k": 0.5,
+        "precision_at_k": 0.25,
+        "citation_accuracy": 0.0,
+        "groundedness": 0.5
+      },
+      "INSUFFICIENT_EVIDENCE": {
+        "count": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.5,
+        "citation_accuracy": 0.0,
+        "groundedness": 0.0
+      },
+      "SINGLE_DOCUMENT": {
+        "count": 5,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.6333,
+        "citation_accuracy": 0.9,
+        "groundedness": 0.6738
+      },
+      "SUPERSESSION": {
+        "count": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.5,
+        "citation_accuracy": 0.5,
+        "groundedness": 0.3333
+      },
+      "TABLE_QUESTION": {
+        "count": 2,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.4166,
+        "citation_accuracy": 1.0,
+        "groundedness": 0.6066
+      }
+    },
+    "naive_rag": {
+      "CITATION": {
+        "count": 2,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.7,
+        "citation_accuracy": 0.0,
+        "groundedness": 0.0
+      },
+      "CROSS_DOCUMENT": {
+        "count": 3,
+        "recall_at_k": 0.6667,
+        "precision_at_k": 0.4444,
+        "citation_accuracy": 0.0,
+        "groundedness": 0.0
+      },
+      "GUIDANCE_VS_BINDING": {
+        "count": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.3333,
+        "citation_accuracy": 0.0,
+        "groundedness": 0.0
+      },
+      "INSUFFICIENT_EVIDENCE": {
+        "count": 1,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.5,
+        "citation_accuracy": 0.0,
+        "groundedness": 0.0
+      },
+      "SINGLE_DOCUMENT": {
+        "count": 5,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.5467,
+        "citation_accuracy": 0.0,
+        "groundedness": 0.0
+      },
+      "SUPERSESSION": {
+        "count": 1,
+        "recall_at_k": 0.5,
+        "precision_at_k": 0.2,
+        "citation_accuracy": 0.0,
+        "groundedness": 0.0
+      },
+      "TABLE_QUESTION": {
+        "count": 2,
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.375,
+        "citation_accuracy": 0.0,
+        "groundedness": 0.0
+      }
+    }
+  }
+}

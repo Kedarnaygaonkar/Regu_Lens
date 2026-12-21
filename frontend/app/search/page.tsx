@@ -7,15 +7,17 @@ interface ChunkResult {
   chunk_id: string;
   document_id: string;
   document_title?: string;
-  document_issuer?: string;
+  doc_title?: string;
+  source_type?: string;
+  binding_status?: string;
   section_number?: string;
   section_title?: string;
+  section_heading?: string;
   page_start?: number;
   text: string;
   document_status: string;
   hybrid_score?: number;
   vector_score?: number;
-  keyword_score?: number;
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -28,6 +30,7 @@ export default function SearchPage() {
   const [loading, setLoading] = useState(false);
   const [latency, setLatency] = useState(0);
   const [includeSuperseded, setIncludeSuperseded] = useState(false);
+  const [sourceType, setSourceType] = useState("");
   const [searched, setSearched] = useState(false);
 
   const handleSearch = async (q: string = query) => {
@@ -35,7 +38,7 @@ export default function SearchPage() {
     setLoading(true);
     setSearched(true);
     try {
-      const res = await search(q, 15, includeSuperseded);
+      const res = await search(q, 15, includeSuperseded, sourceType || undefined);
       setResults(res.results || []);
       setLatency(res.latency_ms || 0);
     } catch {
@@ -46,10 +49,10 @@ export default function SearchPage() {
   };
 
   const EXAMPLE_QUERIES = [
-    "capital adequacy ratio requirements",
-    "supersession of earlier circulars",
-    "reporting obligations banks",
-    "effective date compliance",
+    "Key Facts Statement APR validity",
+    "penal charges no capitalization",
+    "KYC periodic updation V-CIP",
+    "unauthorised electronic transaction zero liability",
   ];
 
   return (
@@ -59,19 +62,29 @@ export default function SearchPage() {
           <span className="gradient-text">Hybrid Search</span>
         </h1>
         <p style={{ color: "#94a3b8" }}>
-          Vector + keyword retrieval across all indexed regulatory documents.
+          Vector + BM25 keyword retrieval (RRF) across RBI Master Directions, circulars, brochures, and posters.
         </p>
       </div>
 
-      {/* Search bar */}
-      <div className="flex gap-3 mb-6">
+      <div className="flex gap-3 mb-4 flex-wrap">
         <input
-          className="search-input flex-1 px-5 py-4 text-base"
+          className="search-input flex-1 min-w-[260px] px-5 py-3.5 text-base"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search regulatory content…"
+          placeholder="Search regulatory text…"
           onKeyDown={(e) => e.key === "Enter" && handleSearch()}
         />
+        <select
+          className="search-input px-3 py-2 text-sm"
+          value={sourceType}
+          onChange={(e) => setSourceType(e.target.value)}
+        >
+          <option value="">All source types</option>
+          <option value="master_direction">master_direction</option>
+          <option value="circular">circular</option>
+          <option value="brochure">brochure</option>
+          <option value="poster">poster</option>
+        </select>
         <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: "#94a3b8" }}>
           <input
             type="checkbox"
@@ -86,19 +99,14 @@ export default function SearchPage() {
         </button>
       </div>
 
-      {/* Example queries */}
       {!searched && (
         <div className="mb-8">
           <p className="text-xs uppercase tracking-widest mb-3" style={{ color: "#64748b" }}>
-            Example searches
+            Example RBI searches
           </p>
           <div className="flex flex-wrap gap-2">
             {EXAMPLE_QUERIES.map((q) => (
-              <button
-                key={q}
-                className="btn-secondary"
-                onClick={() => { setQuery(q); handleSearch(q); }}
-              >
+              <button key={q} className="btn-secondary" onClick={() => { setQuery(q); handleSearch(q); }}>
                 {q}
               </button>
             ))}
@@ -106,76 +114,55 @@ export default function SearchPage() {
         </div>
       )}
 
-      {/* Results */}
       {searched && !loading && (
         <div>
-          <div className="flex items-center justify-between mb-4">
-            <p className="text-sm" style={{ color: "#64748b" }}>
-              {results.length} results in {latency.toFixed(0)}ms
-            </p>
-          </div>
+          <p className="text-sm mb-4" style={{ color: "#64748b" }}>
+            {results.length} results in {latency.toFixed(0)}ms
+          </p>
 
           {results.length === 0 ? (
             <div className="glass-card p-12 text-center">
               <p className="text-4xl mb-3">◎</p>
               <p className="text-lg font-bold text-white mb-1">No results found</p>
-              <p style={{ color: "#64748b" }}>Try different keywords or upload more documents</p>
+              <p style={{ color: "#64748b" }}>Try different keywords or adjust filters</p>
             </div>
           ) : (
             <div className="space-y-4">
               {results.map((result, idx) => (
-                <div
-                  key={result.chunk_id}
-                  className="glass-card p-5 animate-fade-in-up"
-                  style={{ animationDelay: `${idx * 30}ms` }}
-                >
+                <div key={result.chunk_id} className="glass-card p-5 animate-fade-in-up">
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <a
-                          href={`/documents/${result.document_id}`}
-                          className="font-semibold text-sm hover:underline"
-                          style={{ color: "#818cf8" }}
-                        >
-                          {result.document_title || result.document_id}
+                        <a href={`/documents/${result.document_id}`} className="font-semibold text-sm hover:underline" style={{ color: "#818cf8" }}>
+                          {result.doc_title || result.document_title || result.document_id}
                         </a>
                         <StatusBadge status={result.document_status} />
+                        {result.binding_status && (
+                          <span className="badge" style={{ color: result.binding_status === "binding" ? "#06b6d4" : "#f59e0b", borderColor: "rgba(148,163,184,0.3)" }}>
+                            {result.binding_status === "binding" ? "BINDING" : "GUIDANCE"}
+                          </span>
+                        )}
                       </div>
-                      {(result.section_number || result.section_title) && (
-                        <p className="text-xs mt-1" style={{ color: "#64748b" }}>
-                          {result.section_number && `§${result.section_number}`}
-                          {result.section_title && ` · ${result.section_title}`}
-                          {result.page_start && ` · p.${result.page_start}`}
-                        </p>
-                      )}
+                      <p className="text-xs mt-1" style={{ color: "#64748b" }}>
+                        {result.source_type || "document"}
+                        {(result.section_heading || result.section_number) ? ` · ${result.section_heading || `§${result.section_number}`}` : ""}
+                        {result.page_start ? ` · p.${result.page_start}` : ""}
+                      </p>
                     </div>
                     <div className="text-right text-xs ml-4" style={{ color: "#64748b" }}>
                       <p className="font-bold" style={{ color: "#6366f1" }}>
-                        Score: {((result.hybrid_score || result.vector_score || 0) * 100).toFixed(0)}
+                        {((result.hybrid_score || result.vector_score || 0) * 100).toFixed(1)}
                       </p>
                       <p>#{idx + 1}</p>
                     </div>
                   </div>
                   <p className="text-sm leading-relaxed" style={{ color: "#cbd5e1" }}>
-                    {result.text.substring(0, 400)}
-                    {result.text.length > 400 && "…"}
+                    {result.text.substring(0, 400)}{result.text.length > 400 && "…"}
                   </p>
                 </div>
               ))}
             </div>
           )}
-        </div>
-      )}
-
-      {loading && (
-        <div className="space-y-4">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="glass-card p-5">
-              <div className="skeleton h-4 w-1/3 mb-3" />
-              <div className="skeleton h-3 w-full mb-2" />
-              <div className="skeleton h-3 w-4/5" />
-            </div>
-          ))}
         </div>
       )}
     </div>

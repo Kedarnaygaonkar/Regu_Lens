@@ -3,46 +3,35 @@ Evaluation API routes.
 POST /evaluation/run
 GET  /evaluation/results
 GET  /evaluation/cases
-POST /evaluation/cases (seed)
+POST /evaluation/cases/seed   (loads golden real-RBI set from data/rbi_eval/golden_rbi_eval.json)
+GET  /evaluation/export?format=markdown|json
 """
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import Literal, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Query
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse, PlainTextResponse
 
-from app.config import get_settings
 from app.database import Collections, get_sync_db
-from app.embeddings import get_embedding_provider
-from app.evaluation.evaluator import run_full_evaluation
-from app.models.evaluation import EvaluationCase, EvaluationRunRequest
+from app.detection.drift_detector import build_audit_payload, render_audit_markdown
+from app.embeddings import get_configured_embedding_provider
+from app.evaluation.evaluator import load_golden_rbi_cases, run_full_evaluation
+from app.models.evaluation import EvaluationRunRequest
 
 router = APIRouter(prefix="/evaluation", tags=["Evaluation"])
 
 
-def _get_embedding_provider():
-    settings = get_settings()
-    try:
-        return get_embedding_provider(
-            provider=settings.embedding_provider,
-            api_key=settings.embedding_api_key,
-            model=settings.embedding_model,
-        )
-    except Exception:
-        return None
-
-
 @router.post("/run", summary="Run evaluation")
 def run_evaluation(request: EvaluationRunRequest):
-    """
-    Run evaluation against the specified system(s).
-    system: "regulens" | "naive_rag" | "both"
-    """
-    emb_provider = _get_embedding_provider()
+    """Run evaluation against 'regulens', 'naive_rag', or 'both'."""
+    emb_provider = get_configured_embedding_provider()
     summaries = run_full_evaluation(
         system=request.system,
         case_ids=request.case_ids,
         embedding_provider=emb_provider,
+        top_k=request.top_k,
     )
     return {
         sys_name: {
@@ -58,9 +47,8 @@ def run_evaluation(request: EvaluationRunRequest):
 def get_evaluation_results(
     system_name: Optional[str] = Query(None),
     skip: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=200),
+    limit: int = Query(100, ge=1, le=500),
 ):
-    """Get stored evaluation results."""
     db = get_sync_db()
     filter_doc = {}
     if system_name:
@@ -79,22 +67,41 @@ def get_evaluation_results(
 
 @router.get("/cases", summary="List evaluation cases")
 def list_evaluation_cases():
-    """List all evaluation cases."""
     db = get_sync_db()
     cases = list(db[Collections.EVALUATION_CASES].find({}, {"_id": 0}))
     return {"cases": cases, "total": len(cases)}
 
 
-@router.post("/cases/seed", summary="Seed evaluation cases from dataset")
+@router.post("/cases/seed", summary="Seed golden real-RBI evaluation cases")
 def seed_evaluation_cases():
-    """Load the built-in 30+ evaluation cases into MongoDB."""
-    from scripts.seed_evaluation import EVALUATION_CASES
+    """Load the golden real-RBI Q&A + contradiction test set into MongoDB."""
+    cases = load_golden_rbi_cases()
+    if not cases:
+        return {"inserted": 0, "updated": 0, "total": 0, "warning": "golden_rbi_eval.json not found"}
+
     db = get_sync_db()
     col = db[Collections.EVALUATION_CASES]
     inserted = 0
-    for case in EVALUATION_CASES:
-        existing = col.find_one({"case_id": case["case_id"]})
-        if not existing:
-            col.insert_one(case)
+    updated = 0
+    for case in cases:
+        res = col.update_one({"case_id": case["case_id"]}, {"$set": case}, upsert=True)
+        if res.upserted_id:
             inserted += 1
-    return {"inserted": inserted, "total": len(EVALUATION_CASES)}
+        else:
+            updated += 1
+    return {"inserted": inserted, "updated": updated, "total": len(cases)}
+
+
+@router.get("/export", summary="Export evaluation + audit report as Markdown or JSON")
+def export_evaluation(format: Literal["json", "markdown"] = Query("markdown")):
+    payload = build_audit_payload()
+    if format == "json":
+        return JSONResponse(
+            content=jsonable_encoder(payload),
+            headers={"Content-Disposition": 'attachment; filename="regulens_evaluation_audit.json"'},
+        )
+    return PlainTextResponse(
+        content=render_audit_markdown(payload),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="regulens_evaluation_audit.md"'},
+    )

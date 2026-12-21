@@ -18,6 +18,8 @@ class QuestionType(str, Enum):
     CURRENT_RULE = "CURRENT_RULE"
     CITATION = "CITATION"
     INSUFFICIENT_EVIDENCE = "INSUFFICIENT_EVIDENCE"
+    CONTRADICTION_DRIFT = "CONTRADICTION_DRIFT"
+    GUIDANCE_VS_BINDING = "GUIDANCE_VS_BINDING"
 
 
 class EvaluationCase(BaseModel):
@@ -25,10 +27,13 @@ class EvaluationCase(BaseModel):
     question: str
     question_type: QuestionType
     expected_documents: List[str] = Field(default_factory=list)
+    expected_doc_titles: List[str] = Field(default_factory=list)
     expected_sections: List[str] = Field(default_factory=list)
     expected_answer: str = ""
+    expected_keywords: List[str] = Field(default_factory=list)
     requires_multiple_documents: bool = False
     requires_supersession_reasoning: bool = False
+    expect_abstention: bool = False
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
 
@@ -36,6 +41,7 @@ class EvaluationMetrics(BaseModel):
     recall_at_k: float = 0.0
     precision_at_k: float = 0.0
     mrr: float = 0.0
+    groundedness: float = 0.0
     answer_correctness: float = 0.0
     citation_accuracy: float = 0.0
     supersession_accuracy: float = 0.0
@@ -50,6 +56,7 @@ class EvaluationResult(BaseModel):
     retrieved_chunks: List[str] = Field(default_factory=list)
     answer: str = ""
     citations: List[Dict[str, Any]] = Field(default_factory=list)
+    abstained: bool = False
     metrics: EvaluationMetrics = Field(default_factory=EvaluationMetrics)
     latency: float = 0.0
     created_at: datetime = Field(default_factory=datetime.utcnow)
@@ -59,6 +66,7 @@ class EvaluationRunRequest(BaseModel):
     system: str = "regulens"  # "naive_rag" | "regulens" | "both"
     case_ids: Optional[List[str]] = None  # None = run all
     question_types: Optional[List[QuestionType]] = None
+    top_k: int = Field(default=10, ge=1, le=50)
 
 
 class EvaluationSummary(BaseModel):

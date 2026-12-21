@@ -1,0 +1,173 @@
+{
+  "dataset_name": "ReguLens Real-Corpus Evaluation Set (RBI & Multi-Document)",
+  "version": "2.0",
+  "description": "Self-authored real-corpus evaluation covering single-doc factual, two-doc comparison, superseded/operative rule, table-lookup, citation/provenance, and abstention cases against data/rbi_sebi_raw/.",
+  "cases": [
+    {
+      "case_id": "SD_KYC_01",
+      "question": "What are the Officially Valid Documents (OVDs) and periodic KYC updation rules for banks?",
+      "question_type": "SINGLE_DOCUMENT",
+      "expected_doc_titles": ["Know Your Customer"],
+      "expected_sections": ["38"],
+      "expected_answer": "OVDs include Passport, Driving Licence, Aadhaar, Voter ID, NREGA job card, and NPR letter; periodic updation applies based on risk category (2/8/10 years).",
+      "expected_keywords": ["kyc", "updation"],
+      "requires_multiple_documents": false,
+      "requires_supersession_reasoning": false
+    },
+    {
+      "case_id": "SD_PENAL_01",
+      "question": "Can regulated entities levy penalties as penal interest added to the rate of interest or capitalise penal charges?",
+      "question_type": "SINGLE_DOCUMENT",
+      "expected_doc_titles": ["Penal Charges", "Responsible Business Conduct"],
+      "expected_sections": ["351"],
+      "expected_answer": "No. Penalty must be treated as penal charges (not penal interest) and there shall be no capitalisation of penal charges.",
+      "expected_keywords": ["penal charges", "capitalis"],
+      "requires_multiple_documents": false,
+      "requires_supersession_reasoning": false
+    },
+    {
+      "case_id": "SD_IO_01",
+      "question": "What is the role of the Internal Ombudsman in Commercial Banks for rejected complaints?",
+      "question_type": "SINGLE_DOCUMENT",
+      "expected_doc_titles": ["Internal Ombudsman"],
+      "expected_sections": [],
+      "expected_answer": "Wholly or partially rejected customer complaints must be escalated to the Internal Ombudsman prior to communicating the final decision.",
+      "expected_keywords": ["ombudsman", "complaint"],
+      "requires_multiple_documents": false,
+      "requires_supersession_reasoning": false
+    },
+    {
+      "case_id": "SD_OUTSOURCE_01",
+      "question": "What governance or risk controls must banks maintain when outsourcing financial services?",
+      "question_type": "SINGLE_DOCUMENT",
+      "expected_doc_titles": ["Outsourcing"],
+      "expected_sections": [],
+      "expected_answer": "Banks retain ultimate responsibility for outsourced activities and must maintain board-approved outsourcing policy, due diligence, and continuity controls.",
+      "expected_keywords": ["outsourcing", "service provider"],
+      "requires_multiple_documents": false,
+      "requires_supersession_reasoning": false
+    },
+    {
+      "case_id": "SD_AR_01",
+      "question": "What does the RBI Annual Report 2024-25 Chapter I assess regarding India's macroeconomic growth and inflation outlook?",
+      "question_type": "SINGLE_DOCUMENT",
+      "expected_doc_titles": ["Annual Report"],
+      "expected_sections": ["1"],
+      "expected_answer": "Assesses domestic growth resilience, headline inflation moderation, monetary policy stance, and external sector stability in 2024-25.",
+      "expected_keywords": ["inflation", "growth"],
+      "requires_multiple_documents": false,
+      "requires_supersession_reasoning": false
+    },
+    {
+      "case_id": "CD_FRAUD_01",
+      "question": "Compare customer fraud awareness guidance in BE(A)WARE with binding customer liability rules in Responsible Business Conduct.",
+      "question_type": "CROSS_DOCUMENT",
+      "expected_doc_titles": ["BE(A)WARE", "Responsible Business Conduct"],
+      "expected_sections": [],
+      "expected_answer": "BE(A)WARE warns about phishing/OTP/QR scams as non-binding guidance, while Responsible Business Conduct mandates zero liability if reported within three working days.",
+      "expected_keywords": ["fraud", "working days"],
+      "requires_multiple_documents": true,
+      "requires_supersession_reasoning": false
+    },
+    {
+      "case_id": "CD_CARDS_01",
+      "question": "How do Credit Card issuance/billing conduct rules align with Responsible Business Conduct directions on interest and charges?",
+      "question_type": "CROSS_DOCUMENT",
+      "expected_doc_titles": ["Credit Card", "Responsible Business Conduct"],
+      "expected_sections": [],
+      "expected_answer": "Both prohibit negative amortization/compounding unpaid charges into penal interest and mandate transparent disclosures.",
+      "expected_keywords": ["card", "interest"],
+      "requires_multiple_documents": true,
+      "requires_supersession_reasoning": false
+    },
+    {
+      "case_id": "CD_KYC_BEAWARE_01",
+      "question": "Compare Video-based Customer Identification (V-CIP) requirements in the KYC Master Direction against KYC scam warnings in BE(A)WARE.",
+      "question_type": "CROSS_DOCUMENT",
+      "expected_doc_titles": ["Know Your Customer", "BE(A)WARE"],
+      "expected_sections": [],
+      "expected_answer": "KYC Master Direction regulates formal V-CIP liveness and bank-initiated verification, while BE(A)WARE advises citizens never to click unsolicited KYC SMS links or share OTPs.",
+      "expected_keywords": ["kyc", "otp"],
+      "requires_multiple_documents": true,
+      "requires_supersession_reasoning": false
+    },
+    {
+      "case_id": "SUP_PENAL_01",
+      "question": "Between the 2023 Penal Charges circular and the consolidated 2025 Responsible Business Conduct Master Direction, which document prevails and what effective date applies?",
+      "question_type": "SUPERSESSION",
+      "expected_doc_titles": ["Penal Charges", "Responsible Business Conduct"],
+      "expected_sections": ["351"],
+      "expected_answer": "The consolidated 2025 Master Direction is the operative binding instrument incorporating the April 1, 2024 penal charges rule (superseding earlier standalone instructions).",
+      "expected_keywords": ["penal charges", "april"],
+      "requires_multiple_documents": true,
+      "requires_supersession_reasoning": true
+    },
+    {
+      "case_id": "SUP_DRIFT_01",
+      "question": "If a non-binding 2022 RBI brochure uses advisory wording while a binding 2025 Master Direction mandates 'shall not', which rule is operative?",
+      "question_type": "GUIDANCE_VS_BINDING",
+      "expected_doc_titles": ["BE(A)WARE", "Responsible Business Conduct"],
+      "expected_sections": [],
+      "expected_answer": "The binding Master Direction prevails over non-binding financial literacy brochures.",
+      "expected_keywords": ["binding", "shall"],
+      "requires_multiple_documents": true,
+      "requires_supersession_reasoning": true
+    },
+    {
+      "case_id": "TBL_LIABILITY_01",
+      "question": "According to the table on unauthorised electronic transactions, what is the customer's liability when reported within three working days versus four to seven working days?",
+      "question_type": "TABLE_QUESTION",
+      "expected_doc_titles": ["Responsible Business Conduct"],
+      "expected_sections": [],
+      "expected_answer": "Zero liability within three working days; transaction value or prescribed cap (₹5,000–₹25,000) within four to seven working days.",
+      "expected_keywords": ["three working days", "zero liability"],
+      "requires_multiple_documents": false,
+      "requires_supersession_reasoning": false
+    },
+    {
+      "case_id": "TBL_KFS_01",
+      "question": "What details are required in the Key Facts Statement (KFS) and Annual Percentage Rate (APR) disclosure schedule for retail and MSME term loans?",
+      "question_type": "TABLE_QUESTION",
+      "expected_doc_titles": ["Responsible Business Conduct"],
+      "expected_sections": ["348"],
+      "expected_answer": "Standardized KFS disclosing loan amount, tenure, interest rate, fees/charges, APR, and amortization schedule for loans sanctioned on or after October 1, 2024.",
+      "expected_keywords": ["kfs", "apr"],
+      "requires_multiple_documents": false,
+      "requires_supersession_reasoning": false
+    },
+    {
+      "case_id": "CIT_CARDS_01",
+      "question": "Cite the exact clause in the Credit and Debit Cards Master Direction stating card-issuers shall not capitalize unpaid charges.",
+      "question_type": "CITATION",
+      "expected_doc_titles": ["Credit Card"],
+      "expected_sections": [],
+      "expected_answer": "Clause stating card-issuers shall not capitalize (levy interest or other charges on unpaid charges/interest) to avoid negative amortization.",
+      "expected_keywords": ["capitalize", "card"],
+      "requires_multiple_documents": false,
+      "requires_supersession_reasoning": false
+    },
+    {
+      "case_id": "CIT_OMB_01",
+      "question": "Cite the RBI Ombudsman portal URL or helpline mentioned in the BE(A)WARE booklet or Internal Ombudsman Master Direction.",
+      "question_type": "CITATION",
+      "expected_doc_titles": ["BE(A)WARE", "Internal Ombudsman"],
+      "expected_sections": [],
+      "expected_answer": "https://cms.rbi.org.in/ (RBI Complaint Management System portal).",
+      "expected_keywords": ["cms.rbi.org.in"],
+      "requires_multiple_documents": false,
+      "requires_supersession_reasoning": false
+    },
+    {
+      "case_id": "ABS_SEBI_01",
+      "question": "What is the Federal Reserve SOFR overnight reverse repo facility award rate for 2026?",
+      "question_type": "INSUFFICIENT_EVIDENCE",
+      "expected_doc_titles": [],
+      "expected_sections": [],
+      "expected_answer": "Insufficient evidence — US Federal Reserve rates are not covered in the indexed corpus.",
+      "expected_keywords": ["insufficient"],
+      "requires_multiple_documents": false,
+      "requires_supersession_reasoning": false,
+      "expect_abstention": true
+    }
+  ]
+}

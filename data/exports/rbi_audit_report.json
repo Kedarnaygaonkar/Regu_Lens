@@ -1,0 +1,1818 @@
+{
+  "audit_generated_at": "2026-12-21T06:04:50.523826Z",
+  "service": "ReguLens Audit Export",
+  "drift_detection": {
+    "report_id": "drift_report_e174b57c",
+    "generated_at": "2026-12-21T06:04:50.522512Z",
+    "summary": {
+      "total_documents": 5,
+      "binding_documents": 4,
+      "guidance_documents": 1,
+      "total_findings": 7,
+      "conflicts": 1,
+      "gaps": 1,
+      "stale_guidance": 5,
+      "high_severity": 0
+    },
+    "findings": [
+      {
+        "finding_id": "drift_de1455f8",
+        "finding_type": "STALE_GUIDANCE",
+        "severity": "MEDIUM",
+        "topic": "unauthorized_electronic_liability",
+        "title": "Guidance predates newer binding rule: Zero / Limited Liability for Unauthorised Electronic Transactions",
+        "description": "Latest brochure/poster date (2022-03-07) is earlier than the effective date of the binding RBI instrument (2025-11-28).",
+        "binding_evidence": [
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "page": 27,
+            "section": "\u00a7D. Limiting Liability of Customers in Unauthorised Electronic Banking",
+            "match_score": 3,
+            "snippet": "[PAGE 28] 28    transaction and informed that the longer the time taken to notify the bank, the higher  will be the risk of loss to the bank / customer. To facilitate this, the bank shall provide  its customers with 24x7 access through multiple channels (at a minimum, via website,  phone banking, SMS, e-mail, IVR, a de"
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "page": 29,
+            "section": "\u00a77 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial Banks",
+            "match_score": 2,
+            "snippet": "Time taken to report the fraudulent transaction from the date of receiving the communication | Customer\u2019s liability (\u20b9) --- | --- Within three working days | Zero liability Within four to seven working days | The transaction value or the amount mentioned in Table 1, whichever is lower Beyond seven working days | As per"
+          }
+        ],
+        "guidance_evidence": [
+          {
+            "document_id": "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+            "doc_title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "source_type": "brochure",
+            "binding_status": "non_binding_guidance",
+            "page": 5,
+            "section": "\u00a72 Modus Operandi and Precautions to be taken against Fraudulent",
+            "match_score": 1,
+            "snippet": "2            Modus Operandi and Precautions to be taken against Fraudulent  Transactions - Banks  [PAGE 6] Office of RBI Ombudsman     https://cms.rbi.org.in/      3        1. Phishing links  Modus Operandi  \u27a2 Fraudsters create a third-party phishing website which looks like an existing genuine  website, such as - a ba"
+          },
+          {
+            "document_id": "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+            "doc_title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "source_type": "brochure",
+            "binding_status": "non_binding_guidance",
+            "page": 5,
+            "section": "\u00a72 Modus Operandi and Precautions to be taken against Fraudulent",
+            "match_score": 1,
+            "snippet": "[PAGE 9] Office of RBI Ombudsman     https://cms.rbi.org.in/      6  4      4. Frauds due to the use of unknown / unverified mobile apps  Modus Operandi  \u27a2 Fraudsters circulate through SMS / email / social media / Instant Messenger, etc.,  certain app links, masked to appear similar to the existing apps of authorised e"
+          }
+        ],
+        "recommendation": "Review brochure/poster against the newer binding direction for updated disclosures."
+      },
+      {
+        "finding_id": "drift_4e4df39f",
+        "finding_type": "GAP",
+        "severity": "MEDIUM",
+        "topic": "key_facts_statement_kfs",
+        "title": "Missing in literacy guidance: Key Facts Statement (KFS) & Annual Percentage Rate (APR)",
+        "description": "Binding RBI Master Directions/circulars contain enforceable rules on this topic, but no matching guidance was found in the ingested brochures or posters.",
+        "binding_evidence": [
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "page": 96,
+            "section": "\u00a7B. Key Facts Statement (KFS) for Loans and Advances",
+            "match_score": 5,
+            "snippet": "B. Key Facts Statement (KFS) for Loans and Advances  348. The following instructions shall be applicable in all new retail and MSME term  loans sanctioned on or after October 1, 2024, including fresh loans to existing  customers, by a bank. Credit card receivables are exempted from the provisions given  below:  (1)The"
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "page": 1,
+            "section": "\u00a7Annex IX",
+            "match_score": 2,
+            "snippet": "Annex X | - Form for Inventory of Contents of Safe Deposit Locker ..................... 153 --- | --- Annex XI | - Form for Inventory of Articles kept in Safe Custody .......................... 156 Annex XII | - Bond of indemnity with respect to delivery of contents of Safe deposit locker / Articles kept in Safe Custod"
+          }
+        ],
+        "guidance_evidence": [],
+        "recommendation": "Update financial literacy brochures/posters to reflect current binding RBI rules."
+      },
+      {
+        "finding_id": "drift_a9655e6c",
+        "finding_type": "CONFLICT",
+        "severity": "MEDIUM",
+        "topic": "penal_charges",
+        "title": "Obligation wording drift: Fair Lending \u2014 Penal Charges (No Penal Interest / No Capitalisation)",
+        "description": "Binding RBI direction uses mandatory/prohibitive wording ('shall not / must not / prohibited'), whereas guidance brochure uses advisory language ('may / should / advised').",
+        "binding_evidence": [
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "page": 101,
+            "section": "\u00a7D. Penal Charges in Loan Accounts",
+            "match_score": 6,
+            "snippet": "D. Penal Charges in Loan Accounts  351. A bank shall adhere to the following instructions for charging penal charges in  respect of all the fresh loans availed from April 1, 2024 onwards. In case of existing  loans, the switchover to new penal charges regime shall be applicable from June 30,  2024. These instructions s"
+          },
+          {
+            "document_id": "c119a272-b626-4ecc-9f9d-d8eade11ed3b",
+            "doc_title": "RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "page": 12,
+            "section": "\u00a73 Substituted w.e.f. October 1, 2026, consequent to Reserve Bank of India (Commercial Banks - Governance) Amendment",
+            "match_score": 1,
+            "snippet": "amount due, shall be stipulated so as to ensure there is no negative amortization. Cardissuers shall not capitalize i.e., levy interest or any other charges, on the unpaid"
+          }
+        ],
+        "guidance_evidence": [
+          {
+            "document_id": "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+            "doc_title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "source_type": "brochure",
+            "binding_status": "non_binding_guidance",
+            "page": 20,
+            "section": "\u00a717 Modus Operandi and Precautions to be taken against Fraudulent",
+            "match_score": 1,
+            "snippet": "17              Modus Operandi and Precautions to be taken against Fraudulent  Transactions \u2013 Non Banking Financial Companies (NBFCs)  [PAGE 21] Office of RBI Ombudsman     https://cms.rbi.org.in/      18            1. Fake advertisements for extending loans by fraudsters  Modus Operandi  \u27a2 Fraudsters issue fake advert"
+          },
+          {
+            "document_id": "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+            "doc_title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "source_type": "brochure",
+            "binding_status": "non_binding_guidance",
+            "page": 20,
+            "section": "\u00a717 Modus Operandi and Precautions to be taken against Fraudulent",
+            "match_score": 1,
+            "snippet": "[PAGE 24] Office of RBI Ombudsman     https://cms.rbi.org.in/      21        4. Fake loan websites / App frauds  Modus Operandi  \u27a2 Fraudsters create unscrupulous loan apps which offer instant and short-term loans.  These apps dupe the borrowers and may also charge  significantly higher interest rates.  \u27a2 To attract gul"
+          }
+        ],
+        "recommendation": "Treat the binding Master Direction / circular wording as legally controlling."
+      },
+      {
+        "finding_id": "drift_686e93a9",
+        "finding_type": "STALE_GUIDANCE",
+        "severity": "MEDIUM",
+        "topic": "penal_charges",
+        "title": "Guidance predates newer binding rule: Fair Lending \u2014 Penal Charges (No Penal Interest / No Capitalisation)",
+        "description": "Latest brochure/poster date (2022-03-07) is earlier than the effective date of the binding RBI instrument (2025-11-28).",
+        "binding_evidence": [
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "page": 101,
+            "section": "\u00a7D. Penal Charges in Loan Accounts",
+            "match_score": 6,
+            "snippet": "D. Penal Charges in Loan Accounts  351. A bank shall adhere to the following instructions for charging penal charges in  respect of all the fresh loans availed from April 1, 2024 onwards. In case of existing  loans, the switchover to new penal charges regime shall be applicable from June 30,  2024. These instructions s"
+          },
+          {
+            "document_id": "c119a272-b626-4ecc-9f9d-d8eade11ed3b",
+            "doc_title": "RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "page": 12,
+            "section": "\u00a73 Substituted w.e.f. October 1, 2026, consequent to Reserve Bank of India (Commercial Banks - Governance) Amendment",
+            "match_score": 1,
+            "snippet": "amount due, shall be stipulated so as to ensure there is no negative amortization. Cardissuers shall not capitalize i.e., levy interest or any other charges, on the unpaid"
+          }
+        ],
+        "guidance_evidence": [
+          {
+            "document_id": "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+            "doc_title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "source_type": "brochure",
+            "binding_status": "non_binding_guidance",
+            "page": 20,
+            "section": "\u00a717 Modus Operandi and Precautions to be taken against Fraudulent",
+            "match_score": 1,
+            "snippet": "17              Modus Operandi and Precautions to be taken against Fraudulent  Transactions \u2013 Non Banking Financial Companies (NBFCs)  [PAGE 21] Office of RBI Ombudsman     https://cms.rbi.org.in/      18            1. Fake advertisements for extending loans by fraudsters  Modus Operandi  \u27a2 Fraudsters issue fake advert"
+          },
+          {
+            "document_id": "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+            "doc_title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "source_type": "brochure",
+            "binding_status": "non_binding_guidance",
+            "page": 20,
+            "section": "\u00a717 Modus Operandi and Precautions to be taken against Fraudulent",
+            "match_score": 1,
+            "snippet": "[PAGE 24] Office of RBI Ombudsman     https://cms.rbi.org.in/      21        4. Fake loan websites / App frauds  Modus Operandi  \u27a2 Fraudsters create unscrupulous loan apps which offer instant and short-term loans.  These apps dupe the borrowers and may also charge  significantly higher interest rates.  \u27a2 To attract gul"
+          }
+        ],
+        "recommendation": "Review brochure/poster against the newer binding direction for updated disclosures."
+      },
+      {
+        "finding_id": "drift_64a8551a",
+        "finding_type": "STALE_GUIDANCE",
+        "severity": "MEDIUM",
+        "topic": "kyc_periodic_update",
+        "title": "Guidance predates newer binding rule: KYC / Periodic Updation & V-CIP",
+        "description": "Latest brochure/poster date (2022-03-07) is earlier than the effective date of the binding RBI instrument (2025-11-28).",
+        "binding_evidence": [
+          {
+            "document_id": "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+            "doc_title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "page": 31,
+            "section": "\u00a731 Rupees One Lakh. In case the balance exceeds the threshold, the bank shall cease",
+            "match_score": 5,
+            "snippet": "[PAGE 34] 34    indicating the liveness of the interaction, during video interactions to establish that the  interactions are real-time and not pre-recorded.  (iv) The bank shall reject the account opening process if it observes any prompting at  the customer end.  (v) The bank shall factor in the fact that the V-CIP c"
+          },
+          {
+            "document_id": "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+            "doc_title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "page": 17,
+            "section": "\u00a7A. Board of Directors / Policies related guidelines:",
+            "match_score": 4,
+            "snippet": "A. Board of Directors / Policies related guidelines:  6. Know Your Customer (KYC) Policy:  (1) The bank shall have a KYC policy. The Board of Directors of the bank, or any  committee to which the Board has delegated power, shall duly approve the KYC policy.  (2) The KYC policy shall include following four key elements:"
+          }
+        ],
+        "guidance_evidence": [
+          {
+            "document_id": "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+            "doc_title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "source_type": "brochure",
+            "binding_status": "non_binding_guidance",
+            "page": 35,
+            "section": "\u00a732 Glossary",
+            "match_score": 2,
+            "snippet": "[PAGE 36] Office of RBI Ombudsman     https://cms.rbi.org.in/      33              \u27a2 E-commerce platform: It is a platform/website that enables buying and selling of goods  and services including digital products over digital and electronic network.  \u27a2 EMI: It stands for Equated Monthly Instalment. This a fixed monthly"
+          },
+          {
+            "document_id": "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+            "doc_title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "source_type": "brochure",
+            "binding_status": "non_binding_guidance",
+            "page": 5,
+            "section": "\u00a72 Modus Operandi and Precautions to be taken against Fraudulent",
+            "match_score": 1,
+            "snippet": "[PAGE 15] Office of RBI Ombudsman     https://cms.rbi.org.in/      12      10. Impersonation on social media  Modus Operandi  \u27a2 Fraudsters create fake accounts using details of the users of social media platforms  such as Facebook, Instagram, Twitter, etc.  \u27a2 Fraudsters then send a request to the users\u2019 friends asking"
+          }
+        ],
+        "recommendation": "Review brochure/poster against the newer binding direction for updated disclosures."
+      },
+      {
+        "finding_id": "drift_6e2817af",
+        "finding_type": "STALE_GUIDANCE",
+        "severity": "MEDIUM",
+        "topic": "ombudsman_grievance",
+        "title": "Guidance predates newer binding rule: Integrated Ombudsman & Grievance Redressal (30-day rule)",
+        "description": "Latest brochure/poster date (2022-03-07) is earlier than the effective date of the binding RBI instrument (2026-01-14).",
+        "binding_evidence": [
+          {
+            "document_id": "c119a272-b626-4ecc-9f9d-d8eade11ed3b",
+            "doc_title": "RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "page": 27,
+            "section": "\u00a7D. Redressal of grievances",
+            "match_score": 6,
+            "snippet": "D. Redressal of grievances  83. Card-issuers shall put in place a Grievance Redressal Mechanism within the card issuing  entity and give wide publicity about it through electronic and print media. The name, direct  contact number, email-id and postal address of the designated grievance redressal officer  of the card-is"
+          },
+          {
+            "document_id": "534a0316-504d-4c0c-8ac2-210b13183909",
+            "doc_title": "RBI Master Direction \u2014 Internal Ombudsman (Commercial Banks)",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "page": 4,
+            "section": "\u00a7Chapter II",
+            "match_score": 5,
+            "snippet": "[PAGE 6] 6    as resignation, incapacitation, illness, death, etc.), the bank shall inform Reserve Bank  of India within 10 working days from the date of such vacancy and shall appoint a new  IO / Dy. IO as per eligibility criteria specified under clause 5 and clause 6 of these  Directions within three months from the"
+          }
+        ],
+        "guidance_evidence": [
+          {
+            "document_id": "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+            "doc_title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "source_type": "brochure",
+            "binding_status": "non_binding_guidance",
+            "page": 4,
+            "section": "\u00a71 Preface",
+            "match_score": 3,
+            "snippet": "1          Preface    There has been a surge in usage of digital modes of payment in the recent years. This gained  further momentum during the Covid-19 induced lockdowns. While enhancing customer  convenience, it also furthered the national objective of financial inclusion. However, as the  speed and ease of doing fin"
+          },
+          {
+            "document_id": "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+            "doc_title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "source_type": "brochure",
+            "binding_status": "non_binding_guidance",
+            "page": 20,
+            "section": "\u00a717 Modus Operandi and Precautions to be taken against Fraudulent",
+            "match_score": 3,
+            "snippet": "[PAGE 24] Office of RBI Ombudsman     https://cms.rbi.org.in/      21        4. Fake loan websites / App frauds  Modus Operandi  \u27a2 Fraudsters create unscrupulous loan apps which offer instant and short-term loans.  These apps dupe the borrowers and may also charge  significantly higher interest rates.  \u27a2 To attract gul"
+          }
+        ],
+        "recommendation": "Review brochure/poster against the newer binding direction for updated disclosures."
+      },
+      {
+        "finding_id": "drift_3ccfcf6d",
+        "finding_type": "STALE_GUIDANCE",
+        "severity": "MEDIUM",
+        "topic": "digital_fraud_cyber",
+        "title": "Guidance predates newer binding rule: Digital Payment Safety, OTP & Cyber Hygiene",
+        "description": "Latest brochure/poster date (2022-03-07) is earlier than the effective date of the binding RBI instrument (2025-11-28).",
+        "binding_evidence": [
+          {
+            "document_id": "c119a272-b626-4ecc-9f9d-d8eade11ed3b",
+            "doc_title": "RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "page": 8,
+            "section": "\u00a78 Explanation: In case a customer receives an unsolicited card, he / she should refrain",
+            "match_score": 2,
+            "snippet": "8  Explanation: In case a customer receives an unsolicited card, he / she should refrain  from activating or providing consent for activation of card through OTP or any other  means. If no consent is received for activating the card, the card-issuer is required to  close the credit card account without any cost to the"
+          },
+          {
+            "document_id": "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+            "doc_title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "page": 27,
+            "section": "\u00a7section 7",
+            "match_score": 2,
+            "snippet": "[PAGE 29] 29    (5) The bank\u2019s Application shall have the feature that it captures only a live photograph  of the customer and does not capture any printed or video graphed photograph. The  background behind the customer while capturing live photograph shall be of white  colour and no other person shall come into the f"
+          }
+        ],
+        "guidance_evidence": [
+          {
+            "document_id": "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+            "doc_title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "source_type": "brochure",
+            "binding_status": "non_binding_guidance",
+            "page": 3,
+            "section": "\u00a71 Part A - Modus Operandi and Precautions to be taken against",
+            "match_score": 5,
+            "snippet": "|  | Subject | Page No. --- | --- | --- | ---  |  | Preface | 1  |  | Part A - Modus Operandi and Precautions to be taken against Fraudulent Transactions - Banks | 2 1 |  | Phishing links | 3 2 |  | Vishing calls | 4 3 |  | Frauds using online sales platforms | 5 4 |  | Frauds due to the use of unknown / unverified mob"
+          },
+          {
+            "document_id": "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+            "doc_title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "source_type": "brochure",
+            "binding_status": "non_binding_guidance",
+            "page": 5,
+            "section": "\u00a72 Modus Operandi and Precautions to be taken against Fraudulent",
+            "match_score": 5,
+            "snippet": "2            Modus Operandi and Precautions to be taken against Fraudulent  Transactions - Banks  [PAGE 6] Office of RBI Ombudsman     https://cms.rbi.org.in/      3        1. Phishing links  Modus Operandi  \u27a2 Fraudsters create a third-party phishing website which looks like an existing genuine  website, such as - a ba"
+          }
+        ],
+        "recommendation": "Review brochure/poster against the newer binding direction for updated disclosures."
+      }
+    ],
+    "corpus_breakdown": {
+      "binding": [
+        {
+          "document_id": "c119a272-b626-4ecc-9f9d-d8eade11ed3b",
+          "title": "RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct",
+          "source_type": "master_direction",
+          "status": "CURRENT",
+          "effective_date": "2024-03-07"
+        },
+        {
+          "document_id": "534a0316-504d-4c0c-8ac2-210b13183909",
+          "title": "RBI Master Direction \u2014 Internal Ombudsman (Commercial Banks)",
+          "source_type": "master_direction",
+          "status": "CURRENT",
+          "effective_date": "2026-01-14"
+        },
+        {
+          "document_id": "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+          "title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+          "source_type": "master_direction",
+          "status": "CURRENT",
+          "effective_date": "2025-11-28"
+        },
+        {
+          "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+          "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+          "source_type": "master_direction",
+          "status": "CURRENT",
+          "effective_date": "2025-11-28"
+        }
+      ],
+      "non_binding_guidance": [
+        {
+          "document_id": "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+          "title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+          "source_type": "brochure",
+          "status": "CURRENT",
+          "effective_date": "2022-03-07"
+        }
+      ]
+    }
+  },
+  "relationships": {
+    "total": 0,
+    "items": []
+  },
+  "duplicates": {
+    "total_groups": 0,
+    "items": []
+  },
+  "evaluation": {
+    "summary": {
+      "regulens": {
+        "total_cases": 10,
+        "metrics": {
+          "recall_at_k": 0.55,
+          "precision_at_k": 0.3,
+          "mrr": 0.5,
+          "groundedness": 0.486,
+          "answer_correctness": 0.5,
+          "citation_accuracy": 0.3,
+          "supersession_accuracy": 0.9,
+          "cross_document_accuracy": 0.9,
+          "latency_ms": 621.121
+        }
+      },
+      "naive_rag": {
+        "total_cases": 10,
+        "metrics": {
+          "recall_at_k": 0.55,
+          "precision_at_k": 0.2333,
+          "mrr": 0.4833,
+          "groundedness": 0.0,
+          "answer_correctness": 0.1333,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 0.0,
+          "cross_document_accuracy": 0.9,
+          "latency_ms": 65.93
+        }
+      }
+    },
+    "results": [
+      {
+        "case_id": "RBI_KFS_001",
+        "system_name": "regulens",
+        "retrieved_documents": [
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+          "c119a272-b626-4ecc-9f9d-d8eade11ed3b",
+          "7b7e8966-c472-4af1-9771-d1ef314cc97a"
+        ],
+        "retrieved_chunks": [
+          "39bb3147-fdb4-4151-8bc9-38ab1832632e",
+          "ff0c4b54-ffa9-4910-a025-f60012bef0f7",
+          "15eef0b4-74d8-4660-ad2f-29ca6d15ba37",
+          "1ca9d0bc-fdec-4a21-a93a-bdad9aebd44f",
+          "6b0dc51a-e1a4-45c4-9575-f0ae8de4b95b",
+          "009f00c8-6b6e-4d6a-9b01-a42c1279b9a4",
+          "e0a9caca-a6bb-45bb-8146-246184fcba9c",
+          "9b2b3b2f-4863-4882-9a43-175488026fbc"
+        ],
+        "answer": "Based on the indexed RBI corpus (citation-locked excerpts):\n\n[E1] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a7B. Key Facts Statement (KFS) for Loans and Advances, p.96): \"Key Facts Statement (KFS) for Loans and Advances 348.\"\n\n[E2] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a71 Inserted with effect from April 1, 2026 vide Reserve Bank of India (Commercial Banks - Responsible, p.6): \"(18) Key Facts Statement (KFS) means a statement of key facts of a loan\"\n\n[E3] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a7Annex XIII, p.160): \"Annex XIII\u2013 Format of Key Facts Statement (KFS)\"\n\n[E4] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a7Annex XIII, p.2): \"Annex XIII - Format of Key Facts Statement (KFS) ................................................ 160 [PAGE 3]\"",
+        "citations": [
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a7B. Key Facts Statement (KFS) for Loans and Advances",
+            "clause": "B.",
+            "page": 96,
+            "chunk_id": "39bb3147-fdb4-4151-8bc9-38ab1832632e",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7B. Key Facts Statement (KFS) for Loans and Advances, p.96.",
+            "text_excerpt": "Key Facts Statement (KFS) for Loans and Advances 348.",
+            "exact_snippet": "Key Facts Statement (KFS) for Loans and Advances 348.",
+            "confidence": 0.834
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a71 Inserted with effect from April 1, 2026 vide Reserve Bank of India (Commercial Banks - Responsible",
+            "clause": "1",
+            "page": 6,
+            "chunk_id": "ff0c4b54-ffa9-4910-a025-f60012bef0f7",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a71 Inserted with effect from April 1, 2026 vide Reserve Bank of India (Commercial Banks - Responsible, p.6.",
+            "text_excerpt": "(18) Key Facts Statement (KFS) means a statement of key facts of a loan",
+            "exact_snippet": "(18) Key Facts Statement (KFS) means a statement of key facts of a loan",
+            "confidence": 0.359
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a7Annex XIII",
+            "clause": "Annex",
+            "page": 160,
+            "chunk_id": "15eef0b4-74d8-4660-ad2f-29ca6d15ba37",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7Annex XIII, p.160.",
+            "text_excerpt": "Annex XIII\u2013 Format of Key Facts Statement (KFS)",
+            "exact_snippet": "Annex XIII\u2013 Format of Key Facts Statement (KFS)",
+            "confidence": 0.309
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a7Annex XIII",
+            "clause": "Annex",
+            "page": 2,
+            "chunk_id": "1ca9d0bc-fdec-4a21-a93a-bdad9aebd44f",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7Annex XIII, p.2.",
+            "text_excerpt": "Annex XIII - Format of Key Facts Statement (KFS) ................................................ 160 [PAGE 3]",
+            "exact_snippet": "Annex XIII - Format of Key Facts Statement (KFS) ................................................ 160 [PAGE 3]",
+            "confidence": 0.309
+          }
+        ],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 0.0,
+          "precision_at_k": 0.0,
+          "mrr": 0.0,
+          "groundedness": 0.3617,
+          "answer_correctness": 0.6667,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 1.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 587.64
+        },
+        "latency": 587.64,
+        "created_at": "2026-12-21T06:04:44.105000"
+      },
+      {
+        "case_id": "RBI_PENAL_001",
+        "system_name": "regulens",
+        "retrieved_documents": [
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+          "c119a272-b626-4ecc-9f9d-d8eade11ed3b"
+        ],
+        "retrieved_chunks": [
+          "ab229f1d-ec19-4956-8c6f-66ea9a113bec",
+          "2d119158-290d-4672-b37e-5ecddf8182eb",
+          "1cfa01ec-9cdb-4173-935a-47c39b54ee6b",
+          "00fd32ec-22b9-4aa3-9796-4b9eed9da1ee",
+          "0336812e-13a9-4067-8890-9b989b059fd3",
+          "aa444d15-3403-421c-9fe9-4c1b0b981a4f",
+          "074f45cc-5516-4af2-bb60-77023ec1c8b4",
+          "46b536e8-aae0-4cec-b236-fd97e72949be"
+        ],
+        "answer": "Based on the indexed RBI corpus (citation-locked excerpts):\n\n[E1] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a7D. Penal Charges in Loan Accounts, p.101): \"(1) Penalty, if charged, for non-compliance of material terms and conditions of loan contract by the borrower shall be treated as \u2018penal charges\u2019 and shall not be levied in the form of \u2018penal interest\u2019 that is added to the rate of interest charged on the advances.\"\n\n[E2] (BINDING \u00b7 RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct, \u00a7F. Interest rates and other charges, p.12): \"3[Card-issuers shall also prescribe an interest rate ceiling in line with other unsecured loans, including processing and other charges, in respect of credit cards as part of their approved policy.\"\n\n[E3] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a7C. Reset of Floating Interest Rate on EMI based Personal Loans, p.99): \"(4) All applicable charges for switching of loans from floating to fixed rate and any other service charges / administrative costs incidental to the exercise of the above options shall be transparently disclosed in the sanction letter and also at the time of revision of such charges / costs by the bank from time to tim\u2026\"\n\n[E4] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a7Annex XII, p.158): \"(ii) If it is stage wise, mention the clause of loan agreement having relevant details | | | | | | | | | | | | | 4 | Loan term (year/months/days) | | | | | | | | | | | | | 5 | Instalment details | | | | | | | | | | | | | Type of instalments | | | | Number of EPIs | | EPI (\u20b9) | | | Commencement of repayment, post sancti\u2026\"",
+        "citations": [
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a7D. Penal Charges in Loan Accounts",
+            "clause": "D.",
+            "page": 101,
+            "chunk_id": "ab229f1d-ec19-4956-8c6f-66ea9a113bec",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7D. Penal Charges in Loan Accounts, p.101.",
+            "text_excerpt": "(1) Penalty, if charged, for non-compliance of material terms and conditions of loan contract by the borrower shall be treated as \u2018penal charges\u2019 and shall not be levied in the form of \u2018penal interest\u2019 that is added to the rate of interest charged on the advances.",
+            "exact_snippet": "(1) Penalty, if charged, for non-compliance of material terms and conditions of loan contract by the borrower shall be treated as \u2018penal charges\u2019 and shall not be levied in the form of \u2018penal interest\u2019 that is added to the rate of interest charged on the advances.",
+            "confidence": 0.717
+          },
+          {
+            "document_id": "c119a272-b626-4ecc-9f9d-d8eade11ed3b",
+            "title": "RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct",
+            "doc_title": "RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/155MD.PDF",
+            "section": "\u00a7F. Interest rates and other charges",
+            "clause": "F.",
+            "page": 12,
+            "chunk_id": "2d119158-290d-4672-b37e-5ecddf8182eb",
+            "effective_date": "2024-03-07T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7F. Interest rates and other charges, p.12.",
+            "text_excerpt": "3[Card-issuers shall also prescribe an interest rate ceiling in line with other unsecured loans, including processing and other charges, in respect of credit cards as part of their approved policy.",
+            "exact_snippet": "3[Card-issuers shall also prescribe an interest rate ceiling in line with other unsecured loans, including processing and other charges, in respect of credit cards as part of their approved policy.",
+            "confidence": 0.525
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a7C. Reset of Floating Interest Rate on EMI based Personal Loans",
+            "clause": "C.",
+            "page": 99,
+            "chunk_id": "1cfa01ec-9cdb-4173-935a-47c39b54ee6b",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7C. Reset of Floating Interest Rate on EMI based Personal Loans, p.99.",
+            "text_excerpt": "(4) All applicable charges for switching of loans from floating to fixed rate and any other service charges / administrative costs incidental to the exercise of the above options shall be transparently disclosed in the sanction letter and also at the time of revision of such charges / costs by the bank from time to tim\u2026",
+            "exact_snippet": "(4) All applicable charges for switching of loans from floating to fixed rate and any other service charges / administrative costs incidental to the exercise of the above options shall be transparently disclosed in the sanction letter and also at the time of revision of such charges / costs by the bank from time to tim\u2026",
+            "confidence": 0.422
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a7Annex XII",
+            "clause": "Annex",
+            "page": 158,
+            "chunk_id": "00fd32ec-22b9-4aa3-9796-4b9eed9da1ee",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7Annex XII, p.158.",
+            "text_excerpt": "(ii) If it is stage wise, mention the clause of loan agreement having relevant details | | | | | | | | | | | | | 4 | Loan term (year/months/days) | | | | | | | | | | | | | 5 | Instalment details | | | | | | | | | | | | | Type of instalments | | | | Number of EPIs | | EPI (\u20b9) | | | Commencement of repayment, post sancti\u2026",
+            "exact_snippet": "(ii) If it is stage wise, mention the clause of loan agreement having relevant details | | | | | | | | | | | | | 4 | Loan term (year/months/days) | | | | | | | | | | | | | 5 | Instalment details | | | | | | | | | | | | | Type of instalments | | | | Number of EPIs | | EPI (\u20b9) | | | Commencement of repayment, post sancti\u2026",
+            "confidence": 0.421
+          }
+        ],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 0.0,
+          "precision_at_k": 0.0,
+          "mrr": 0.0,
+          "groundedness": 0.7264,
+          "answer_correctness": 0.6667,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 1.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 602.38
+        },
+        "latency": 602.38,
+        "created_at": "2026-12-21T06:04:44.708000"
+      },
+      {
+        "case_id": "RBI_PENAL_002",
+        "system_name": "regulens",
+        "retrieved_documents": [
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+          "7b7e8966-c472-4af1-9771-d1ef314cc97a"
+        ],
+        "retrieved_chunks": [
+          "ab229f1d-ec19-4956-8c6f-66ea9a113bec",
+          "cb20804d-712e-488f-b66b-15e5cb7bd374",
+          "f2b7320e-67cd-4a37-a583-ffda694eb875",
+          "c77696c8-dfef-471a-97ad-fce4aeee2027",
+          "074f45cc-5516-4af2-bb60-77023ec1c8b4",
+          "f36e303c-2603-490f-8d55-73abec2138f2",
+          "e689b345-575f-4f2a-b16c-badcbfa21adc",
+          "d09324ff-a4cd-44ec-81e3-e5caaf376dd8"
+        ],
+        "answer": "Based on the indexed RBI corpus (citation-locked excerpts):\n\n[E1] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a7D. Penal Charges in Loan Accounts, p.101): \"A bank shall adhere to the following instructions for charging penal charges in respect of all the fresh loans availed from April 1, 2024 onwards.\"\n\n[E2] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a732 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial, p.102): \"powers have been delegated by the Board33, on penal charges or similar charges\"\n\n[E3] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a720 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial, p.68): \"the bank. All charges for opening the locker, changing the lock and replacing the lost\"\n\n[E4] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a7104 Further, any instance of levy of penal charges and the reason thereof shall also be, p.104): \"104 Further, any instance of levy of penal charges and the reason thereof shall also be communicated.\"",
+        "citations": [
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a7D. Penal Charges in Loan Accounts",
+            "clause": "D.",
+            "page": 101,
+            "chunk_id": "ab229f1d-ec19-4956-8c6f-66ea9a113bec",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7D. Penal Charges in Loan Accounts, p.101.",
+            "text_excerpt": "A bank shall adhere to the following instructions for charging penal charges in respect of all the fresh loans availed from April 1, 2024 onwards.",
+            "exact_snippet": "A bank shall adhere to the following instructions for charging penal charges in respect of all the fresh loans availed from April 1, 2024 onwards.",
+            "confidence": 0.342
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a732 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial",
+            "clause": "32",
+            "page": 102,
+            "chunk_id": "cb20804d-712e-488f-b66b-15e5cb7bd374",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a732 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial, p.102.",
+            "text_excerpt": "powers have been delegated by the Board33, on penal charges or similar charges",
+            "exact_snippet": "powers have been delegated by the Board33, on penal charges or similar charges",
+            "confidence": 0.283
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a720 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial",
+            "clause": "20",
+            "page": 68,
+            "chunk_id": "f2b7320e-67cd-4a37-a583-ffda694eb875",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a720 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial, p.68.",
+            "text_excerpt": "the bank. All charges for opening the locker, changing the lock and replacing the lost",
+            "exact_snippet": "the bank. All charges for opening the locker, changing the lock and replacing the lost",
+            "confidence": 0.247
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a7104 Further, any instance of levy of penal charges and the reason thereof shall also be",
+            "clause": "104",
+            "page": 104,
+            "chunk_id": "c77696c8-dfef-471a-97ad-fce4aeee2027",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7104 Further, any instance of levy of penal charges and the reason thereof shall also be, p.104.",
+            "text_excerpt": "104 Further, any instance of levy of penal charges and the reason thereof shall also be communicated.",
+            "exact_snippet": "104 Further, any instance of levy of penal charges and the reason thereof shall also be communicated.",
+            "confidence": 0.189
+          }
+        ],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 0.0,
+          "precision_at_k": 0.0,
+          "mrr": 0.0,
+          "groundedness": 0.5312,
+          "answer_correctness": 0.6667,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 1.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 626.7
+        },
+        "latency": 626.7,
+        "created_at": "2026-12-21T06:04:45.336000"
+      },
+      {
+        "case_id": "RBI_KYC_001",
+        "system_name": "regulens",
+        "retrieved_documents": [
+          "7b7e8966-c472-4af1-9771-d1ef314cc97a"
+        ],
+        "retrieved_chunks": [
+          "ea739921-a573-4b53-880d-36c185024637",
+          "9455f081-9c54-4834-ac8f-de5705cba50d",
+          "7b592d53-fcc7-48a2-913e-34495793af78",
+          "c11b7182-3075-47f8-82d9-36ce24b3f434",
+          "3015521f-8534-4beb-8211-a06adf81ab11",
+          "5ee4b987-4b62-440f-90ec-57cdc22bc5ac",
+          "a0869ea1-a9b9-4f60-ba3d-5f877c3c279f",
+          "36b6c876-fd96-4b69-a3b0-d35ba746393b"
+        ],
+        "answer": "Based on the indexed RBI corpus (citation-locked excerpts):\n\n[E1] (BINDING \u00b7 RBI Master Direction \u2014 Know Your Customer (KYC), \u00a761 KYC records and upload onto CKYCR within 10 days of commencement of an accountbased relationship with the customer., p.61): \"(10) For the purpose of establishing an account-based relationship, updation / periodic updation or for verification of identity of a customer, the bank shall seek the KYC Identifier from the customer or retrieve the KYC Identifier, if available, from the CKYCR and proceed to obtain KYC records online by using such KYC\u2026\"\n\n[E2] (BINDING \u00b7 RBI Master Direction \u2014 Know Your Customer (KYC), \u00a7E. On-going Due Diligence, p.41): \"Further, the bank shall ensure that it promptly updates the information / documents obtained from the customers at the time of updation / periodic updation of KYC in its records / database and provide an intimation, mentioning the date of updation of KYC details, to the customer.\"\n\n[E3] (BINDING \u00b7 RBI Master Direction \u2014 Know Your Customer (KYC), \u00a7E. On-going Due Diligence, p.41): \"(iii) Further, the bank at its option, may obtain a copy of OVD or deemed OVD, as defined in sub-clause (xiv) of clause (1) of paragraph 5, or the equivalent e-documents thereof, as defined in sub-clause (x) of clause (1) of paragraph 5, for the purpose of proof of address, declared by the customer at the time of updat\u2026\"\n\n[E4] (BINDING \u00b7 RBI Master Direction \u2014 Know Your Customer (KYC), \u00a761 KYC records and upload onto CKYCR within 10 days of commencement of an accountbased relationship with the customer., p.61): \"(8) In order to ensure that all KYC records are incrementally uploaded on to CKYCR, the bank shall upload / update the KYC data pertaining to accounts of individual customers and LEs opened prior to the above-mentioned dates as per clauses (5) and (6), respectively, at the time of periodic updation as specified in para\u2026\"",
+        "citations": [
+          {
+            "document_id": "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+            "title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "doc_title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/169MD.PDF",
+            "section": "\u00a761 KYC records and upload onto CKYCR within 10 days of commencement of an accountbased relationship with the customer.",
+            "clause": "61",
+            "page": 61,
+            "chunk_id": "ea739921-a573-4b53-880d-36c185024637",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a761 KYC records and upload onto CKYCR within 10 days of commencement of an accountbased relationship with the customer., p.61.",
+            "text_excerpt": "(10) For the purpose of establishing an account-based relationship, updation / periodic updation or for verification of identity of a customer, the bank shall seek the KYC Identifier from the customer or retrieve the KYC Identifier, if available, from the CKYCR and proceed to obtain KYC records online by using such KYC\u2026",
+            "exact_snippet": "(10) For the purpose of establishing an account-based relationship, updation / periodic updation or for verification of identity of a customer, the bank shall seek the KYC Identifier from the customer or retrieve the KYC Identifier, if available, from the CKYCR and proceed to obtain KYC records online by using such KYC\u2026",
+            "confidence": 0.424
+          },
+          {
+            "document_id": "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+            "title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "doc_title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/169MD.PDF",
+            "section": "\u00a7E. On-going Due Diligence",
+            "clause": "E.",
+            "page": 41,
+            "chunk_id": "9455f081-9c54-4834-ac8f-de5705cba50d",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7E. On-going Due Diligence, p.41.",
+            "text_excerpt": "Further, the bank shall ensure that it promptly updates the information / documents obtained from the customers at the time of updation / periodic updation of KYC in its records / database and provide an intimation, mentioning the date of updation of KYC details, to the customer.",
+            "exact_snippet": "Further, the bank shall ensure that it promptly updates the information / documents obtained from the customers at the time of updation / periodic updation of KYC in its records / database and provide an intimation, mentioning the date of updation of KYC details, to the customer.",
+            "confidence": 0.354
+          },
+          {
+            "document_id": "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+            "title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "doc_title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/169MD.PDF",
+            "section": "\u00a7E. On-going Due Diligence",
+            "clause": "E.",
+            "page": 41,
+            "chunk_id": "7b592d53-fcc7-48a2-913e-34495793af78",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7E. On-going Due Diligence, p.41.",
+            "text_excerpt": "(iii) Further, the bank at its option, may obtain a copy of OVD or deemed OVD, as defined in sub-clause (xiv) of clause (1) of paragraph 5, or the equivalent e-documents thereof, as defined in sub-clause (x) of clause (1) of paragraph 5, for the purpose of proof of address, declared by the customer at the time of updat\u2026",
+            "exact_snippet": "(iii) Further, the bank at its option, may obtain a copy of OVD or deemed OVD, as defined in sub-clause (xiv) of clause (1) of paragraph 5, or the equivalent e-documents thereof, as defined in sub-clause (x) of clause (1) of paragraph 5, for the purpose of proof of address, declared by the customer at the time of updat\u2026",
+            "confidence": 0.354
+          },
+          {
+            "document_id": "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+            "title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "doc_title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/169MD.PDF",
+            "section": "\u00a761 KYC records and upload onto CKYCR within 10 days of commencement of an accountbased relationship with the customer.",
+            "clause": "61",
+            "page": 61,
+            "chunk_id": "c11b7182-3075-47f8-82d9-36ce24b3f434",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a761 KYC records and upload onto CKYCR within 10 days of commencement of an accountbased relationship with the customer., p.61.",
+            "text_excerpt": "(8) In order to ensure that all KYC records are incrementally uploaded on to CKYCR, the bank shall upload / update the KYC data pertaining to accounts of individual customers and LEs opened prior to the above-mentioned dates as per clauses (5) and (6), respectively, at the time of periodic updation as specified in para\u2026",
+            "exact_snippet": "(8) In order to ensure that all KYC records are incrementally uploaded on to CKYCR, the bank shall upload / update the KYC data pertaining to accounts of individual customers and LEs opened prior to the above-mentioned dates as per clauses (5) and (6), respectively, at the time of periodic updation as specified in para\u2026",
+            "confidence": 0.344
+          }
+        ],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 1.0,
+          "precision_at_k": 1.0,
+          "mrr": 1.0,
+          "groundedness": 0.7624,
+          "answer_correctness": 1.0,
+          "citation_accuracy": 1.0,
+          "supersession_accuracy": 1.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 698.11
+        },
+        "latency": 698.11,
+        "created_at": "2026-12-21T06:04:46.035000"
+      },
+      {
+        "case_id": "RBI_FRAUD_001",
+        "system_name": "regulens",
+        "retrieved_documents": [
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e"
+        ],
+        "retrieved_chunks": [
+          "dbc4997b-4446-4b38-bc09-05fe97b1bb49",
+          "5d2d5485-4518-40de-81f4-3c790d3df98a",
+          "28549b98-19b1-4b0e-ab5f-21079ae56f0f",
+          "be3adf53-0533-419a-957a-439ab34a847f",
+          "a0b0fa0d-5e22-42ed-83d1-c91a66258f8c",
+          "d72ce6b3-1876-4a15-a67f-5bc6f185a546",
+          "9ea110da-6bed-4f87-8299-d528e3389b53",
+          "616f6b5e-74fe-464b-9efc-f4988911777f"
+        ],
+        "answer": "Based on the indexed RBI corpus (citation-locked excerpts):\n\n[E1] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a77 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial Banks, p.29): \"Time taken to report the fraudulent transaction from the date of receiving the communication | Customer\u2019s liability (\u20b9) --- | --- Within three working days | Zero liability Within four to seven working days | The transaction value or the amount mentioned in Table 1, whichever is lower Beyond seven working days | As per\u2026\"\n\n[E2] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a7D. Limiting Liability of Customers in Unauthorised Electronic Banking, p.27): \"Limiting Liability of Customers in Unauthorised Electronic Banking Transactions D.1 Strengthening of systems and procedures 64.\"\n\n[E3] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a77 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial Banks, p.29): \"decide to waive off any customer liability in case of unauthorised electronic banking\"\n\n[E4] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a78 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial Banks, p.30): \"liability in such cases of unauthorised electronic banking transactions. The policy must\"",
+        "citations": [
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a77 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial Banks",
+            "clause": "7",
+            "page": 29,
+            "chunk_id": "dbc4997b-4446-4b38-bc09-05fe97b1bb49",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a77 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial Banks, p.29.",
+            "text_excerpt": "Time taken to report the fraudulent transaction from the date of receiving the communication | Customer\u2019s liability (\u20b9) --- | --- Within three working days | Zero liability Within four to seven working days | The transaction value or the amount mentioned in Table 1, whichever is lower Beyond seven working days | As per\u2026",
+            "exact_snippet": "Time taken to report the fraudulent transaction from the date of receiving the communication | Customer\u2019s liability (\u20b9) --- | --- Within three working days | Zero liability Within four to seven working days | The transaction value or the amount mentioned in Table 1, whichever is lower Beyond seven working days | As per\u2026",
+            "confidence": 0.509
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a7D. Limiting Liability of Customers in Unauthorised Electronic Banking",
+            "clause": "D.",
+            "page": 27,
+            "chunk_id": "5d2d5485-4518-40de-81f4-3c790d3df98a",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7D. Limiting Liability of Customers in Unauthorised Electronic Banking, p.27.",
+            "text_excerpt": "Limiting Liability of Customers in Unauthorised Electronic Banking Transactions D.1 Strengthening of systems and procedures 64.",
+            "exact_snippet": "Limiting Liability of Customers in Unauthorised Electronic Banking Transactions D.1 Strengthening of systems and procedures 64.",
+            "confidence": 0.505
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a77 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial Banks",
+            "clause": "7",
+            "page": 29,
+            "chunk_id": "28549b98-19b1-4b0e-ab5f-21079ae56f0f",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a77 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial Banks, p.29.",
+            "text_excerpt": "decide to waive off any customer liability in case of unauthorised electronic banking",
+            "exact_snippet": "decide to waive off any customer liability in case of unauthorised electronic banking",
+            "confidence": 0.447
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a78 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial Banks",
+            "clause": "8",
+            "page": 30,
+            "chunk_id": "be3adf53-0533-419a-957a-439ab34a847f",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a78 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial Banks, p.30.",
+            "text_excerpt": "liability in such cases of unauthorised electronic banking transactions. The policy must",
+            "exact_snippet": "liability in such cases of unauthorised electronic banking transactions. The policy must",
+            "confidence": 0.363
+          }
+        ],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 0.0,
+          "precision_at_k": 0.0,
+          "mrr": 0.0,
+          "groundedness": 0.5946,
+          "answer_correctness": 0.5,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 1.0,
+          "cross_document_accuracy": 0.0,
+          "latency_ms": 621.49
+        },
+        "latency": 621.49,
+        "created_at": "2026-12-21T06:04:46.657000"
+      },
+      {
+        "case_id": "RBI_BROCHURE_001",
+        "system_name": "regulens",
+        "retrieved_documents": [
+          "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+          "7b7e8966-c472-4af1-9771-d1ef314cc97a"
+        ],
+        "retrieved_chunks": [
+          "a3c44647-13b7-4409-8874-9aaf2d3882b6",
+          "3a56f60f-6f2f-452c-9004-740b37133039",
+          "b0d13541-d5bd-4d12-8ed1-c82644575d40",
+          "5d2d5485-4518-40de-81f4-3c790d3df98a",
+          "704f0418-3779-41ae-889d-18f4e481dda1",
+          "3f5ef81f-f7f1-4fbd-ad98-0511011de519",
+          "4ff2f818-80fe-4270-b57b-affcc3586bb3",
+          "93c48b14-31b2-4ea0-9485-e70534064dca"
+        ],
+        "answer": "Both binding RBI instruments and non-binding financial literacy guidance matched your question. Where they differ, the binding Master Direction / circular prevails:\n\n[E1] (NON-BINDING GUIDANCE \u00b7 RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds, \u00a732 Glossary, p.35): \"It uses authentication in the form of UPI-PIN, which is CONFIDENTIAL and should not be shared with anyone. \u27a2 Vishing: It refers to phone calls pretending to be from bank / non-bank e-wallet providers / telecom service providers luring customers into sharing confidential details in the pretext of KYC-updation, unblockin\u2026\"\n\n[E2] (NON-BINDING GUIDANCE \u00b7 RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds, \u00a72 Modus Operandi and Precautions to be taken against Fraudulent, p.5): \"Precautions \u27a2 Bank officials / financial institutions / RBI / any genuine entity never ask customers to share confidential information such as username / password / card details / CVV / OTP. \u27a2 Never share these confidential details with anyone, even your own family members, and friends. [PAGE 8] Office of RBI Ombudsman\u2026\"\n\n[E3] (NON-BINDING GUIDANCE \u00b7 RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds, \u00a717 Modus Operandi and Precautions to be taken against Fraudulent, p.20): \"17 Modus Operandi and Precautions to be taken against Fraudulent Transactions \u2013 Non Banking Financial Companies (NBFCs) [PAGE 21] Office of RBI Ombudsman https://cms.rbi.org.in/ 18 1.\"\n\n[E4] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a7D. Limiting Liability of Customers in Unauthorised Electronic Banking, p.27): \"To achieve this, a bank shall put in place: (1) appropriate systems and procedures to ensure safety and security of electronic banking transactions carried out by customers; (2) robust and dynamic fraud detection and prevention mechanism; (3) mechanism to assess the risks (for example, gaps in the bank\u2019s existing syste\u2026\"",
+        "citations": [
+          {
+            "document_id": "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+            "title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "doc_title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "issuer": "Reserve Bank of India",
+            "source_type": "brochure",
+            "binding_status": "non_binding_guidance",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/content/pdfs/BEAWARE07032022.pdf",
+            "section": "\u00a732 Glossary",
+            "clause": "32",
+            "page": 35,
+            "chunk_id": "a3c44647-13b7-4409-8874-9aaf2d3882b6",
+            "effective_date": "2022-03-07T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in brochure (NON-BINDING GUIDANCE) provision at \u00a732 Glossary, p.35.",
+            "text_excerpt": "It uses authentication in the form of UPI-PIN, which is CONFIDENTIAL and should not be shared with anyone. \u27a2 Vishing: It refers to phone calls pretending to be from bank / non-bank e-wallet providers / telecom service providers luring customers into sharing confidential details in the pretext of KYC-updation, unblockin\u2026",
+            "exact_snippet": "It uses authentication in the form of UPI-PIN, which is CONFIDENTIAL and should not be shared with anyone. \u27a2 Vishing: It refers to phone calls pretending to be from bank / non-bank e-wallet providers / telecom service providers luring customers into sharing confidential details in the pretext of KYC-updation, unblockin\u2026",
+            "confidence": 0.443
+          },
+          {
+            "document_id": "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+            "title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "doc_title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "issuer": "Reserve Bank of India",
+            "source_type": "brochure",
+            "binding_status": "non_binding_guidance",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/content/pdfs/BEAWARE07032022.pdf",
+            "section": "\u00a72 Modus Operandi and Precautions to be taken against Fraudulent",
+            "clause": "2",
+            "page": 5,
+            "chunk_id": "3a56f60f-6f2f-452c-9004-740b37133039",
+            "effective_date": "2022-03-07T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in brochure (NON-BINDING GUIDANCE) provision at \u00a72 Modus Operandi and Precautions to be taken against Fraudulent, p.5.",
+            "text_excerpt": "Precautions \u27a2 Bank officials / financial institutions / RBI / any genuine entity never ask customers to share confidential information such as username / password / card details / CVV / OTP. \u27a2 Never share these confidential details with anyone, even your own family members, and friends. [PAGE 8] Office of RBI Ombudsman\u2026",
+            "exact_snippet": "Precautions \u27a2 Bank officials / financial institutions / RBI / any genuine entity never ask customers to share confidential information such as username / password / card details / CVV / OTP. \u27a2 Never share these confidential details with anyone, even your own family members, and friends. [PAGE 8] Office of RBI Ombudsman\u2026",
+            "confidence": 0.43
+          },
+          {
+            "document_id": "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+            "title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "doc_title": "RBI BE(A)WARE \u2014 A Booklet on Modus Operandi of Financial Frauds",
+            "issuer": "Reserve Bank of India",
+            "source_type": "brochure",
+            "binding_status": "non_binding_guidance",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/content/pdfs/BEAWARE07032022.pdf",
+            "section": "\u00a717 Modus Operandi and Precautions to be taken against Fraudulent",
+            "clause": "17",
+            "page": 20,
+            "chunk_id": "b0d13541-d5bd-4d12-8ed1-c82644575d40",
+            "effective_date": "2022-03-07T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in brochure (NON-BINDING GUIDANCE) provision at \u00a717 Modus Operandi and Precautions to be taken against Fraudulent, p.20.",
+            "text_excerpt": "17 Modus Operandi and Precautions to be taken against Fraudulent Transactions \u2013 Non Banking Financial Companies (NBFCs) [PAGE 21] Office of RBI Ombudsman https://cms.rbi.org.in/ 18 1.",
+            "exact_snippet": "17 Modus Operandi and Precautions to be taken against Fraudulent Transactions \u2013 Non Banking Financial Companies (NBFCs) [PAGE 21] Office of RBI Ombudsman https://cms.rbi.org.in/ 18 1.",
+            "confidence": 0.386
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a7D. Limiting Liability of Customers in Unauthorised Electronic Banking",
+            "clause": "D.",
+            "page": 27,
+            "chunk_id": "5d2d5485-4518-40de-81f4-3c790d3df98a",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7D. Limiting Liability of Customers in Unauthorised Electronic Banking, p.27.",
+            "text_excerpt": "To achieve this, a bank shall put in place: (1) appropriate systems and procedures to ensure safety and security of electronic banking transactions carried out by customers; (2) robust and dynamic fraud detection and prevention mechanism; (3) mechanism to assess the risks (for example, gaps in the bank\u2019s existing syste\u2026",
+            "exact_snippet": "To achieve this, a bank shall put in place: (1) appropriate systems and procedures to ensure safety and security of electronic banking transactions carried out by customers; (2) robust and dynamic fraud detection and prevention mechanism; (3) mechanism to assess the risks (for example, gaps in the bank\u2019s existing syste\u2026",
+            "confidence": 0.277
+          }
+        ],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.3333,
+          "mrr": 1.0,
+          "groundedness": 0.746,
+          "answer_correctness": 1.0,
+          "citation_accuracy": 1.0,
+          "supersession_accuracy": 1.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 665.81
+        },
+        "latency": 665.81,
+        "created_at": "2026-12-21T06:04:47.323000"
+      },
+      {
+        "case_id": "RBI_DRIFT_001",
+        "system_name": "regulens",
+        "retrieved_documents": [
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+          "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+          "534a0316-504d-4c0c-8ac2-210b13183909"
+        ],
+        "retrieved_chunks": [
+          "ab229f1d-ec19-4956-8c6f-66ea9a113bec",
+          "0f84222a-e181-4fd1-868e-8a2d353fa62c",
+          "6b67a8a9-94b5-4520-8a5c-1bd574d34cf9",
+          "080dd2fe-3300-4f94-a601-7f40bcad5e38",
+          "cb20804d-712e-488f-b66b-15e5cb7bd374",
+          "ed509be7-eeb2-4995-864d-40f936e8c78b",
+          "f118c795-601a-4c9c-8f06-d1ff0d4cbdd4",
+          "ef725ec9-379a-4734-98af-c01e1a632d8f"
+        ],
+        "answer": "Insufficient evidence in the indexed RBI corpus to answer this question reliably. (Best grounding score 0.19 < threshold 0.22.)",
+        "citations": [],
+        "abstained": true,
+        "metrics": {
+          "recall_at_k": 0.5,
+          "precision_at_k": 0.3333,
+          "mrr": 0.5,
+          "groundedness": 0.5,
+          "answer_correctness": 0.0,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 0.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 623.78
+        },
+        "latency": 623.78,
+        "created_at": "2026-12-21T06:04:47.948000"
+      },
+      {
+        "case_id": "RBI_OMBUDSMAN_001",
+        "system_name": "regulens",
+        "retrieved_documents": [
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+          "534a0316-504d-4c0c-8ac2-210b13183909",
+          "c119a272-b626-4ecc-9f9d-d8eade11ed3b"
+        ],
+        "retrieved_chunks": [
+          "038ba938-0879-4973-b7b1-701340989835",
+          "a072672b-071c-4ed1-a93c-9828b96dce1f",
+          "2d851489-e2c8-482d-81f4-8478452c2032",
+          "955a97ad-a1c5-4280-b6ba-7ee9bb5832bb",
+          "9c91533b-652a-4706-9175-00e6c525fd36",
+          "67f76506-e04b-4342-b1c0-24cb7d3c75f9",
+          "ea3bd84b-19c0-494b-8262-a7e8a26565dc",
+          "1f234f55-34dd-4054-9d12-99e364d12f1e"
+        ],
+        "answer": "Based on the indexed RBI corpus (citation-locked excerpts):\n\n[E1] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a78 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial Banks, p.30): \"bank\u2019s website along with the details of grievance handling / escalation procedure.\"\n\n[E2] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a74 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial Banks, p.16): \"play an effective developmental role by undertaking as much field work as possible by\"\n\n[E3] (BINDING \u00b7 RBI Master Direction \u2014 Internal Ombudsman (Commercial Banks), \u00a7Chapter II, p.4): \"Appointment of Internal Ombudsman (1) The IO shall either be a retired or serving officer, in the rank equivalent to a General Manager in the RE of the Reserve Bank under the purview of the Internal Ombudsman framework or a Financial Sector Regulatory Body, having necessary skills and experience of minimum seven years\u2026\"\n\n[E4] (BINDING \u00b7 RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct, \u00a7D. Redressal of grievances, p.27): \"10[Specific timelines may be stipulated in the approved policy for issuance of cards, redressal of grievances and compensation framework.\"",
+        "citations": [
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a78 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial Banks",
+            "clause": "8",
+            "page": 30,
+            "chunk_id": "038ba938-0879-4973-b7b1-701340989835",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a78 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial Banks, p.30.",
+            "text_excerpt": "bank\u2019s website along with the details of grievance handling / escalation procedure.",
+            "exact_snippet": "bank\u2019s website along with the details of grievance handling / escalation procedure.",
+            "confidence": 0.378
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a74 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial Banks",
+            "clause": "4",
+            "page": 16,
+            "chunk_id": "a072672b-071c-4ed1-a93c-9828b96dce1f",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a74 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial Banks, p.16.",
+            "text_excerpt": "play an effective developmental role by undertaking as much field work as possible by",
+            "exact_snippet": "play an effective developmental role by undertaking as much field work as possible by",
+            "confidence": 0.378
+          },
+          {
+            "document_id": "534a0316-504d-4c0c-8ac2-210b13183909",
+            "title": "RBI Master Direction \u2014 Internal Ombudsman (Commercial Banks)",
+            "doc_title": "RBI Master Direction \u2014 Internal Ombudsman (Commercial Banks)",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/380MD14012026DAD56B73DC944F02AEA4530EC779AD7F.PDF",
+            "section": "\u00a7Chapter II",
+            "clause": "Chapter",
+            "page": 4,
+            "chunk_id": "2d851489-e2c8-482d-81f4-8478452c2032",
+            "effective_date": "2026-01-14T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7Chapter II, p.4.",
+            "text_excerpt": "Appointment of Internal Ombudsman (1) The IO shall either be a retired or serving officer, in the rank equivalent to a General Manager in the RE of the Reserve Bank under the purview of the Internal Ombudsman framework or a Financial Sector Regulatory Body, having necessary skills and experience of minimum seven years\u2026",
+            "exact_snippet": "Appointment of Internal Ombudsman (1) The IO shall either be a retired or serving officer, in the rank equivalent to a General Manager in the RE of the Reserve Bank under the purview of the Internal Ombudsman framework or a Financial Sector Regulatory Body, having necessary skills and experience of minimum seven years\u2026",
+            "confidence": 0.362
+          },
+          {
+            "document_id": "c119a272-b626-4ecc-9f9d-d8eade11ed3b",
+            "title": "RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct",
+            "doc_title": "RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/155MD.PDF",
+            "section": "\u00a7D. Redressal of grievances",
+            "clause": "D.",
+            "page": 27,
+            "chunk_id": "955a97ad-a1c5-4280-b6ba-7ee9bb5832bb",
+            "effective_date": "2024-03-07T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7D. Redressal of grievances, p.27.",
+            "text_excerpt": "10[Specific timelines may be stipulated in the approved policy for issuance of cards, redressal of grievances and compensation framework.",
+            "exact_snippet": "10[Specific timelines may be stipulated in the approved policy for issuance of cards, redressal of grievances and compensation framework.",
+            "confidence": 0.362
+          }
+        ],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.3333,
+          "mrr": 0.5,
+          "groundedness": 0.6374,
+          "answer_correctness": 0.5,
+          "citation_accuracy": 1.0,
+          "supersession_accuracy": 1.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 603.36
+        },
+        "latency": 603.36,
+        "created_at": "2026-12-21T06:04:48.552000"
+      },
+      {
+        "case_id": "RBI_ABSTAIN_001",
+        "system_name": "regulens",
+        "retrieved_documents": [
+          "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+          "534a0316-504d-4c0c-8ac2-210b13183909",
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e"
+        ],
+        "retrieved_chunks": [
+          "ae96f2e5-cda6-40fc-9083-d4f35989b518",
+          "90f4b86e-d18b-438d-ab1e-fdfcb74caad0",
+          "c16058d7-776f-4733-9205-d3578a283778",
+          "b85f5318-77aa-4126-abfe-ed2cf1c6bd70",
+          "986f9781-24c8-4f44-922a-5966d1ae35d1",
+          "4142dd41-6ae4-47bb-8c95-03b68320f190",
+          "048e92f0-7550-460c-8590-f6e6b77ff3d0",
+          "4c05fe2f-577c-4160-9824-9a6e8ccb2fc8"
+        ],
+        "answer": "Based on the indexed RBI corpus (citation-locked excerpts):\n\n[E1] (BINDING \u00b7 RBI Master Direction \u2014 Know Your Customer (KYC), \u00a7II. Appropriately regulated broad based funds such as Mutual Funds,, p.52): \"Appropriately regulated broad based funds such as Mutual Funds, Investment Trusts, Insurance / Reinsurance Companies, Other Broad Based Funds etc.\"\n\n[E2] (BINDING \u00b7 RBI Master Direction \u2014 Know Your Customer (KYC), \u00a751 Senior, p.51): \"Category | Eligible Foreign Investors --- | --- I. | Government and Government related foreign investors such as Foreign Central Banks, Governmental Agencies, Sovereign Wealth Funds, International/ Multilateral Organisations/ Agencies.\"\n\n[E3] (BINDING \u00b7 RBI Master Direction \u2014 Know Your Customer (KYC), \u00a711.3 The Central [designated] Nodal Officer for the UAPA shall cause such verification,, p.87): \"11.3 The Central [designated] Nodal Officer for the UAPA shall cause such verification, as may be required on the basis of the evidence furnished by the individual/entity, and, if satisfied, he/she shall pass an order, without delay, unfreezing the funds, financial assets or economic resources or related services, owne\u2026\"",
+        "citations": [
+          {
+            "document_id": "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+            "title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "doc_title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/169MD.PDF",
+            "section": "\u00a7II. Appropriately regulated broad based funds such as Mutual Funds,",
+            "clause": "II.",
+            "page": 52,
+            "chunk_id": "ae96f2e5-cda6-40fc-9083-d4f35989b518",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7II. Appropriately regulated broad based funds such as Mutual Funds,, p.52.",
+            "text_excerpt": "Appropriately regulated broad based funds such as Mutual Funds, Investment Trusts, Insurance / Reinsurance Companies, Other Broad Based Funds etc.",
+            "exact_snippet": "Appropriately regulated broad based funds such as Mutual Funds, Investment Trusts, Insurance / Reinsurance Companies, Other Broad Based Funds etc.",
+            "confidence": 0.286
+          },
+          {
+            "document_id": "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+            "title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "doc_title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/169MD.PDF",
+            "section": "\u00a751 Senior",
+            "clause": "51",
+            "page": 51,
+            "chunk_id": "90f4b86e-d18b-438d-ab1e-fdfcb74caad0",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a751 Senior, p.51.",
+            "text_excerpt": "Category | Eligible Foreign Investors --- | --- I. | Government and Government related foreign investors such as Foreign Central Banks, Governmental Agencies, Sovereign Wealth Funds, International/ Multilateral Organisations/ Agencies.",
+            "exact_snippet": "Category | Eligible Foreign Investors --- | --- I. | Government and Government related foreign investors such as Foreign Central Banks, Governmental Agencies, Sovereign Wealth Funds, International/ Multilateral Organisations/ Agencies.",
+            "confidence": 0.255
+          },
+          {
+            "document_id": "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+            "title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "doc_title": "RBI Master Direction \u2014 Know Your Customer (KYC)",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/169MD.PDF",
+            "section": "\u00a711.3 The Central [designated] Nodal Officer for the UAPA shall cause such verification,",
+            "clause": "11.3",
+            "page": 87,
+            "chunk_id": "c16058d7-776f-4733-9205-d3578a283778",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a711.3 The Central [designated] Nodal Officer for the UAPA shall cause such verification,, p.87.",
+            "text_excerpt": "11.3 The Central [designated] Nodal Officer for the UAPA shall cause such verification, as may be required on the basis of the evidence furnished by the individual/entity, and, if satisfied, he/she shall pass an order, without delay, unfreezing the funds, financial assets or economic resources or related services, owne\u2026",
+            "exact_snippet": "11.3 The Central [designated] Nodal Officer for the UAPA shall cause such verification, as may be required on the basis of the evidence furnished by the individual/entity, and, if satisfied, he/she shall pass an order, without delay, unfreezing the funds, financial assets or economic resources or related services, owne\u2026",
+            "confidence": 0.199
+          }
+        ],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.5,
+          "mrr": 1.0,
+          "groundedness": 0.0,
+          "answer_correctness": 0.0,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 1.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 588.1
+        },
+        "latency": 588.1,
+        "created_at": "2026-12-21T06:04:49.140000"
+      },
+      {
+        "case_id": "RBI_ABSTAIN_002",
+        "system_name": "regulens",
+        "retrieved_documents": [
+          "c119a272-b626-4ecc-9f9d-d8eade11ed3b",
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e"
+        ],
+        "retrieved_chunks": [
+          "7352d122-ab39-41cc-a1a3-9b9d16df4f2f",
+          "b284d298-9f02-48ed-8dc3-68e768ea1e18",
+          "10965f6d-16cd-4b57-b882-093da30346ea",
+          "b7011784-4f14-4931-98c4-9387621be251",
+          "0f122a26-50c5-4d78-bb01-69eb93621ba6",
+          "88f043ce-ea08-4610-9ef5-38dca461f9fc",
+          "5fe1ed04-d84e-4a1a-8183-b03024d06ea5",
+          "15b447f7-0e52-4fa7-aa2c-e52b9ae5c705"
+        ],
+        "answer": "Based on the indexed RBI corpus (citation-locked excerpts):\n\n[E1] (BINDING \u00b7 RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct, \u00a7A. Issue of Debit Card, p.20): \"Prior approval of the Reserve Bank is not necessary for banks desirous of issuing debit cards to their customers.\"\n\n[E2] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a720 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial, p.68): \"facility is housed is properly secured to prevent criminal break-ins. The risks of\"\n\n[E3] (BINDING \u00b7 RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct, \u00a73 Substituted w.e.f. October 1, 2026, consequent to Reserve Bank of India (Commercial Banks - Governance) Amendment, p.12): \"the end of month A is \u20b910,000. Interest is calculated at a rate of 2% per month.\"\n\n[E4] (BINDING \u00b7 RBI Master Direction \u2014 Responsible Business Conduct, \u00a7C. Definitions, p.3): \"(8) Current Account shall have the same meaning as defined in the Reserve\"",
+        "citations": [
+          {
+            "document_id": "c119a272-b626-4ecc-9f9d-d8eade11ed3b",
+            "title": "RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct",
+            "doc_title": "RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/155MD.PDF",
+            "section": "\u00a7A. Issue of Debit Card",
+            "clause": "A.",
+            "page": 20,
+            "chunk_id": "7352d122-ab39-41cc-a1a3-9b9d16df4f2f",
+            "effective_date": "2024-03-07T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7A. Issue of Debit Card, p.20.",
+            "text_excerpt": "Prior approval of the Reserve Bank is not necessary for banks desirous of issuing debit cards to their customers.",
+            "exact_snippet": "Prior approval of the Reserve Bank is not necessary for banks desirous of issuing debit cards to their customers.",
+            "confidence": 0.283
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a720 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial",
+            "clause": "20",
+            "page": 68,
+            "chunk_id": "b284d298-9f02-48ed-8dc3-68e768ea1e18",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a720 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial, p.68.",
+            "text_excerpt": "facility is housed is properly secured to prevent criminal break-ins. The risks of",
+            "exact_snippet": "facility is housed is properly secured to prevent criminal break-ins. The risks of",
+            "confidence": 0.229
+          },
+          {
+            "document_id": "c119a272-b626-4ecc-9f9d-d8eade11ed3b",
+            "title": "RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct",
+            "doc_title": "RBI Master Direction \u2014 Credit Card and Debit Card: Issuance and Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/155MD.PDF",
+            "section": "\u00a73 Substituted w.e.f. October 1, 2026, consequent to Reserve Bank of India (Commercial Banks - Governance) Amendment",
+            "clause": "3",
+            "page": 12,
+            "chunk_id": "10965f6d-16cd-4b57-b882-093da30346ea",
+            "effective_date": "2024-03-07T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a73 Substituted w.e.f. October 1, 2026, consequent to Reserve Bank of India (Commercial Banks - Governance) Amendment, p.12.",
+            "text_excerpt": "the end of month A is \u20b910,000. Interest is calculated at a rate of 2% per month.",
+            "exact_snippet": "the end of month A is \u20b910,000. Interest is calculated at a rate of 2% per month.",
+            "confidence": 0.224
+          },
+          {
+            "document_id": "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+            "title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "doc_title": "RBI Master Direction \u2014 Responsible Business Conduct",
+            "issuer": "Reserve Bank of India",
+            "source_type": "master_direction",
+            "binding_status": "binding",
+            "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/170MD.PDF",
+            "section": "\u00a7C. Definitions",
+            "clause": "C.",
+            "page": 3,
+            "chunk_id": "b7011784-4f14-4931-98c4-9387621be251",
+            "effective_date": "2025-11-28T00:00:00",
+            "document_status": "CURRENT",
+            "claim_supported": "Claim grounded in master_direction (BINDING) provision at \u00a7C. Definitions, p.3.",
+            "text_excerpt": "(8) Current Account shall have the same meaning as defined in the Reserve",
+            "exact_snippet": "(8) Current Account shall have the same meaning as defined in the Reserve",
+            "confidence": 0.189
+          }
+        ],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.5,
+          "mrr": 1.0,
+          "groundedness": 0.0,
+          "answer_correctness": 0.0,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 1.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 593.84
+        },
+        "latency": 593.84,
+        "created_at": "2026-12-21T06:04:49.735000"
+      },
+      {
+        "case_id": "RBI_KFS_001",
+        "system_name": "naive_rag",
+        "retrieved_documents": [
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+          "c119a272-b626-4ecc-9f9d-d8eade11ed3b"
+        ],
+        "retrieved_chunks": [
+          "2537104e-abdf-4a95-870f-189e2610c813",
+          "90892182-749c-4f7d-84db-d8bbee3caebf",
+          "ff8df967-ba4e-48ad-9685-49271820b31a",
+          "29fe4096-d1d0-45b5-b8cc-bfde40da3c3e",
+          "8b7d45bb-ee15-4020-902a-692362462e81",
+          "abc72ab8-3142-4520-99fa-d0612a094340",
+          "5d336615-0e66-49aa-aa87-d52698f6359f",
+          "ea47c493-0b6a-4c6a-b101-a9f815a94386"
+        ],
+        "answer": "[Naive RAG] Retrieved context:\nervice Committee or the Board, as the case may be, at half-yearly intervals for a \nreview. \nH.8 Other instructions \n392. A bank shall refrain from issuance of misleading advertisements containing \nunrealistic claims to promote loans against gold or silver collateral. \n393. A bank shall ensure that all arrangements for sourcing and / or recovery of loans \nagainst eligible collateral, are in compliance with applicable directions on outsourcing \nand recovery practices issued by the Reserve Bank.\n\n[PAGE 112]\n112 \n \n394. For prudential related aspects, the bank shall be guided by the instructions \ncontained in the Chapter on \u2018Lending against Gold and Silver Collateral\u2019 in Reserve \nBank of India (Commercial Banks \u2013 Credit Facilities) Directions, 2025. \nI. Conduct towards Microfinance Borrowers \nI.1 General \n395. A Fair Practices Code (FPC) based on these directions shall be put in place by \nthe bank with the approval of its Board or a Committee to which powers have been \ndelegated by the Boa",
+        "citations": [],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 0.0,
+          "precision_at_k": 0.0,
+          "mrr": 0.0,
+          "groundedness": 0.0,
+          "answer_correctness": 0.0,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 0.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 66.41
+        },
+        "latency": 66.41,
+        "created_at": "2026-12-21T06:04:49.802000"
+      },
+      {
+        "case_id": "RBI_PENAL_001",
+        "system_name": "naive_rag",
+        "retrieved_documents": [
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+          "c119a272-b626-4ecc-9f9d-d8eade11ed3b"
+        ],
+        "retrieved_chunks": [
+          "abc72ab8-3142-4520-99fa-d0612a094340",
+          "b42c481c-a660-4e41-baf1-c61702af7069",
+          "ff8df967-ba4e-48ad-9685-49271820b31a",
+          "1773c4d9-a087-41f8-a305-6e8986827b76",
+          "ddf7db37-947a-45b6-a70d-deacd4453bfd",
+          "c3eaf81e-228e-4a55-983a-e040f666319c",
+          "b02619f5-7294-44aa-80ec-a06d791c0027",
+          "766161e6-3f55-463d-b892-f535f548f5e9"
+        ],
+        "answer": "[Naive RAG] Retrieved context:\napproved by its Board or a Committee to which \npowers have been delegated by the Board33, on penal charges or similar charges \non loans, by whatever name called. \n(4) The quantum of penal charges shall be reasonable and commensurate with the \nnon-compliance of material terms and conditions of loan contract without being \ndiscriminatory within a particular loan / product category. \nNotes: \n(i) Penal charges can be different within the same product category depending \nupon the amount of loan and the bank may adopt a suitable structure of penal \ncharges subject to adherence to the above stipulations. The structure of penal \ncharges within a particular loan / product category shall have to be uniform \nirrespective of the constitution of the borrower. \n(ii) Although no upper limit / cap for penal charges has been prescribed, the \nbank, while formulating its policy on penal charges, should keep in mind that \nthe intent of levying penal charges is essentially to inculcate a sense of credit \nd",
+        "citations": [],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 0.0,
+          "precision_at_k": 0.0,
+          "mrr": 0.0,
+          "groundedness": 0.0,
+          "answer_correctness": 0.3333,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 0.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 65.75
+        },
+        "latency": 65.75,
+        "created_at": "2026-12-21T06:04:49.868000"
+      },
+      {
+        "case_id": "RBI_PENAL_002",
+        "system_name": "naive_rag",
+        "retrieved_documents": [
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+          "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+          "c119a272-b626-4ecc-9f9d-d8eade11ed3b"
+        ],
+        "retrieved_chunks": [
+          "abc72ab8-3142-4520-99fa-d0612a094340",
+          "c92639a1-a497-4f8d-bd48-8fed08f64e83",
+          "c29bce05-b2b3-4aeb-849d-eae49e902f57",
+          "a76d6466-5bf8-4591-a7f3-12338e6327ba",
+          "0e54bba4-aed6-4daa-8a28-ca4435218585",
+          "c91bccf9-a438-4597-b1ae-a9b72d247b22",
+          "cfe58965-cb0f-49fc-8818-5f5838d133ad",
+          "ce5b2d24-87d9-4c3a-847e-36525f2daff7"
+        ],
+        "answer": "[Naive RAG] Retrieved context:\napproved by its Board or a Committee to which \npowers have been delegated by the Board33, on penal charges or similar charges \non loans, by whatever name called. \n(4) The quantum of penal charges shall be reasonable and commensurate with the \nnon-compliance of material terms and conditions of loan contract without being \ndiscriminatory within a particular loan / product category. \nNotes: \n(i) Penal charges can be different within the same product category depending \nupon the amount of loan and the bank may adopt a suitable structure of penal \ncharges subject to adherence to the above stipulations. The structure of penal \ncharges within a particular loan / product category shall have to be uniform \nirrespective of the constitution of the borrower. \n(ii) Although no upper limit / cap for penal charges has been prescribed, the \nbank, while formulating its policy on penal charges, should keep in mind that \nthe intent of levying penal charges is essentially to inculcate a sense of credit \nd",
+        "citations": [],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 0.0,
+          "precision_at_k": 0.0,
+          "mrr": 0.0,
+          "groundedness": 0.0,
+          "answer_correctness": 0.0,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 0.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 66.55
+        },
+        "latency": 66.55,
+        "created_at": "2026-12-21T06:04:49.935000"
+      },
+      {
+        "case_id": "RBI_KYC_001",
+        "system_name": "naive_rag",
+        "retrieved_documents": [
+          "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+          "c119a272-b626-4ecc-9f9d-d8eade11ed3b",
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e"
+        ],
+        "retrieved_chunks": [
+          "45c8b0b8-3106-45af-badc-08e81267e097",
+          "af30266a-b3b9-435c-b96b-7737bb7b353c",
+          "a2b3925b-b6d0-49fb-a71c-c80a6943739a",
+          "1d12921f-173d-4248-a701-4bdebdf243fc",
+          "fdc6be73-8b59-4ade-89cd-5671d697f98c",
+          "766161e6-3f55-463d-b892-f535f548f5e9",
+          "a87b436c-f6d2-426f-b103-fa8387c579b7",
+          "2dd068d7-3fd1-46da-b24f-238d9012d8bf"
+        ],
+        "answer": "[Naive RAG] Retrieved context:\nate the KYC record maintained by the \nbank. \n(9) The bank shall ensure that during periodic updation, the customers are migrated to \nthe current CDD standard. \n(10) For the purpose of establishing an account-based relationship, updation / periodic \nupdation or for verification of identity of a customer, the bank shall seek the KYC Identifier \nfrom the customer or retrieve the KYC Identifier, if available, from the CKYCR and \nproceed to obtain KYC records online by using such KYC Identifier and shall not require \na customer to submit the same KYC records or information or any other additional \nidentification documents or details, unless\u2013 \n(i) \nthere is a change in the information of the customer as existing in the records \nof CKYCR; or \n(ii) \nthe KYC record or information retrieved is incomplete or is not as per the current \napplicable KYC norms; or \n(iii) the validity period of downloaded documents has lapsed; or \n(iv) the bank considers it necessary in order to verify the identity or ",
+        "citations": [],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.3333,
+          "mrr": 1.0,
+          "groundedness": 0.0,
+          "answer_correctness": 0.5,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 0.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 65.89
+        },
+        "latency": 65.89,
+        "created_at": "2026-12-21T06:04:50.001000"
+      },
+      {
+        "case_id": "RBI_FRAUD_001",
+        "system_name": "naive_rag",
+        "retrieved_documents": [
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e"
+        ],
+        "retrieved_chunks": [
+          "6c1b1aff-8663-40ee-9ed7-c2015ab87bd8",
+          "35fa1ed1-e229-43b4-8940-55f772eebb1d",
+          "73b852b8-57c6-49c0-9a3f-fdba4a08d86f",
+          "5b77e791-66eb-4046-964b-9b58683c4692",
+          "8cb0d0aa-8a0b-4173-91ff-36776573f56a",
+          "b06ef629-151c-42ea-a953-6617a967ab78",
+          "5b64158a-1aa2-45f0-b890-82e4d9caaca6",
+          "046def22-c399-44da-be86-90dc75ba2e23"
+        ],
+        "answer": "[Naive RAG] Retrieved context:\ndate of receiving \nthe communication \nCustomer\u2019s liability (\u20b9) \nWithin three working days \nZero liability \nWithin four to seven working days \nThe transaction value or the amount \nmentioned in Table 1, whichever is lower \nBeyond seven working days \nAs per the bank\u2019s policy approved by its \nBoard or a Committee to which powers \nhave been delegated by the Board8 \n \n71. The number of working days mentioned in Table 2 shall be counted as per the \nworking schedule of the home branch of the customer excluding the date of receiving \nthe communication. \nD.3.3 Reversal timeline for zero liability / limited liability of customer \n72. On being notified by the customer, the bank shall credit (shadow reversal) the \namount involved in the unauthorised electronic transaction to the customer\u2019s account \nwithin 10 working days from the date of such notification by the customer (without \nwaiting for settlement of insurance claim, if any). The bank may also, at its discretion, \ndecide to waive off any cust",
+        "citations": [],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 0.0,
+          "precision_at_k": 0.0,
+          "mrr": 0.0,
+          "groundedness": 0.0,
+          "answer_correctness": 0.5,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 0.0,
+          "cross_document_accuracy": 0.0,
+          "latency_ms": 65.07
+        },
+        "latency": 65.07,
+        "created_at": "2026-12-21T06:04:50.067000"
+      },
+      {
+        "case_id": "RBI_BROCHURE_001",
+        "system_name": "naive_rag",
+        "retrieved_documents": [
+          "8a7b9658-7733-4b33-a2f2-88f4dd80584b",
+          "c119a272-b626-4ecc-9f9d-d8eade11ed3b",
+          "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e"
+        ],
+        "retrieved_chunks": [
+          "2bc48b78-d804-4bd3-9c14-5aa778cba90f",
+          "1c5c47da-4c69-4e0d-b64b-23c0effc86de",
+          "376fe8df-4358-46d1-855b-44fa6e682dad",
+          "879db3d3-d105-4a83-a90a-26eba070883e",
+          "7a94cc79-3202-45f3-80a9-e6ce64a50522",
+          "b76972dd-8322-4c3b-b18e-f83c46449acb",
+          "d3103ff0-1de4-4d69-b7a3-112d50945c65",
+          "2bcffa7b-a935-42a2-b22b-706fa8aa257c"
+        ],
+        "answer": "[Naive RAG] Retrieved context:\nt \nconsists of black squares arranged in a square grid on a white background. Imaging \ndevices such as smartphone cameras can be used to read and interpret these codes. QR \ncode contains information about the payee and is used to facilitate mobile payments at the \npoint-of-sale by debiting the customers\u2019 account. \n\u27a2 Remote Access: It refers to luring customer to download an application on their mobile \nphone / computer which is able to access all the customers\u2019 data on that customer device.\n\n[PAGE 38]\nOffice of RBI Ombudsman \n \n https://cms.rbi.org.in/ \n \n \n35 \n \n \n \n \n\u27a2 \nUPI: Unified Payment Interface is a platform that allows transfer of money from one bank \n/ wallet account to other using a mobile phone which has access to the Internet. Once a \ncustomer registers for UPI with the bank, a unique virtual identifier is created and mapped \nto the customer\u2019s mobile phone to initiate the payment. It uses authentication in the form \nof UPI-PIN, which is CONFIDENTIAL and should not be share",
+        "citations": [],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "mrr": 1.0,
+          "groundedness": 0.0,
+          "answer_correctness": 0.0,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 0.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 65.71
+        },
+        "latency": 65.71,
+        "created_at": "2026-12-21T06:04:50.133000"
+      },
+      {
+        "case_id": "RBI_DRIFT_001",
+        "system_name": "naive_rag",
+        "retrieved_documents": [
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+          "7b7e8966-c472-4af1-9771-d1ef314cc97a"
+        ],
+        "retrieved_chunks": [
+          "5efba307-980f-4612-948c-586aa917eac4",
+          "ad6f3ad5-4c8f-4eea-8945-945edb6c2e61",
+          "e1834ffc-7226-488d-a32c-cbdf841ed05f",
+          "46b2850b-706d-454a-af1d-7b05fed905df",
+          "b42c481c-a660-4e41-baf1-c61702af7069",
+          "abc72ab8-3142-4520-99fa-d0612a094340",
+          "dd87a804-b05d-4809-b813-35587d6edbe2",
+          "0bfb7d2b-ffbd-42cb-a770-858b71abd8fd"
+        ],
+        "answer": "[Naive RAG] Retrieved context:\nterms and conditions of \nloan are sent to borrowers, the applicable penal charges shall be communicated. \n \n33 Substituted with effect from October 1, 2026, consequent to Reserve Bank of India (Commercial \nBanks \u2013 Governance) Amendment Directions, 2026 dated July 14, 2026\n\n[PAGE 104]\n104 \n \nFurther, any instance of levy of penal charges and the reason thereof shall also be \ncommunicated. \nE. Pre-payment Charges on Loans \n352.In case of existing floating rate term loans sanctioned before December 31, 2025 \nfor purposes other than business to individual borrowers with or without co-obligant(s), \na bank shall not charge pre-payment charges. \n353. A bank shall adhere to the following directions regarding levy of pre-payment \ncharges on loans and advances (term loans as well as demand loans) sanctioned or \nrenewed on or after January 01, 2026. \n(1) For all floating rate loans granted for purposes other than business to \nindividuals, with or without co-obligant(s), a bank shall not levy pre-",
+        "citations": [],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 0.5,
+          "precision_at_k": 0.5,
+          "mrr": 0.5,
+          "groundedness": 0.0,
+          "answer_correctness": 0.0,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 0.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 65.97
+        },
+        "latency": 65.97,
+        "created_at": "2026-12-21T06:04:50.200000"
+      },
+      {
+        "case_id": "RBI_OMBUDSMAN_001",
+        "system_name": "naive_rag",
+        "retrieved_documents": [
+          "c119a272-b626-4ecc-9f9d-d8eade11ed3b",
+          "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+          "534a0316-504d-4c0c-8ac2-210b13183909",
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e"
+        ],
+        "retrieved_chunks": [
+          "cfe58965-cb0f-49fc-8818-5f5838d133ad",
+          "a9c5a439-f473-43bf-bcd7-b2f7f0bf4c22",
+          "220b4537-f3af-45b0-9f1a-ef599d5e70ba",
+          "02738654-8cd6-4771-8f4e-9eba61c7185f",
+          "5d336615-0e66-49aa-aa87-d52698f6359f",
+          "9651d7ea-b6e0-4016-aed0-bae571194590",
+          "67711e34-efb4-4ffa-b7bf-cfdb93e841bb",
+          "3f195ca6-de36-444f-820a-555c5e65bd96"
+        ],
+        "answer": "[Naive RAG] Retrieved context:\nately to the customers, at the acceptance stage (welcome kit) and in \nimportant subsequent communications. The MITC shall be provided to the customer \n(preferably in English, Hindi and the local language) at the time of onboarding and each \ntime, a condition is modified with notice to the customer. The MITC and copy of the \nagreement signed/digitally signed between the card-issuer and cardholder shall be sent \nto the registered email address of the cardholder or postal address as per the choice of \nthe customer. \n(3) Card-issuers may consider introducing, at the option of the customers, an insurance \ncover to take care of the liabilities arising out of lost cards, card frauds, etc. In cases \nwhere the card-issuers are offering any insurance cover to their cardholders, in tie-up \nwith insurance companies, the card-issuers shall obtain explicit consent in writing or in \ndigital mode from the cardholders along with the details of nominee/s. \n(4) The issue of unsolicited cards / upgradatio",
+        "citations": [],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "mrr": 0.3333,
+          "groundedness": 0.0,
+          "answer_correctness": 0.0,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 0.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 66.11
+        },
+        "latency": 66.11,
+        "created_at": "2026-12-21T06:04:50.266000"
+      },
+      {
+        "case_id": "RBI_ABSTAIN_001",
+        "system_name": "naive_rag",
+        "retrieved_documents": [
+          "7b7e8966-c472-4af1-9771-d1ef314cc97a",
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+          "534a0316-504d-4c0c-8ac2-210b13183909",
+          "c119a272-b626-4ecc-9f9d-d8eade11ed3b"
+        ],
+        "retrieved_chunks": [
+          "b2f29521-ae0c-4a4d-b0b7-480407af3127",
+          "5d336615-0e66-49aa-aa87-d52698f6359f",
+          "cf03bf89-87a3-4891-ad52-5591f9c8d84a",
+          "b7191e9e-929b-4896-8a0c-66c69eac8b7f",
+          "0bfb7d2b-ffbd-42cb-a770-858b71abd8fd",
+          "e9b85bee-a786-485c-b76f-d8f4464e1fab",
+          "90891234-f6fe-4ee2-b640-d4b67b6d6822",
+          "8b9d37e2-ce0d-4036-add3-9c046b23037d"
+        ],
+        "answer": "[Naive RAG] Retrieved context:\n, FPIs concerned may submit \nan undertaking that upon demand by Regulators/Law Enforcement Agencies the \nrelative document/s would be submitted to the bank.\n\n[PAGE 52]\n52 \n \n @@ FPIs from certain jurisdictions where the practice of passing Board Resolution \nfor the purpose of opening bank accounts etc. is not in vogue, may submit \u2018Power of \nAttorney granted to Global Custodian/Local Custodian in lieu of Board Resolution\u2019 \nCategory \nEligible Foreign Investors \nI. \nGovernment and Government related foreign investors such as \nForeign Central Banks, Governmental Agencies, Sovereign Wealth \nFunds, International/ Multilateral Organisations/ Agencies. \nII. \nAppropriately regulated broad based funds such as Mutual Funds, \nInvestment Trusts, Insurance / Reinsurance Companies, Other \nBroad Based Funds etc. \nAppropriately regulated entities such as Banks, Asset Management \nCompanies, Investment Managers/ Advisors, Portfolio Managers \netc. \nBroad based funds whose investment manager is appropriate",
+        "citations": [],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.5,
+          "mrr": 1.0,
+          "groundedness": 0.0,
+          "answer_correctness": 0.0,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 0.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 66.4
+        },
+        "latency": 66.4,
+        "created_at": "2026-12-21T06:04:50.333000"
+      },
+      {
+        "case_id": "RBI_ABSTAIN_002",
+        "system_name": "naive_rag",
+        "retrieved_documents": [
+          "e48cfe49-ddcb-4f02-8274-3cef47321d1e",
+          "c119a272-b626-4ecc-9f9d-d8eade11ed3b",
+          "534a0316-504d-4c0c-8ac2-210b13183909"
+        ],
+        "retrieved_chunks": [
+          "b02619f5-7294-44aa-80ec-a06d791c0027",
+          "cfe58965-cb0f-49fc-8818-5f5838d133ad",
+          "09b73f06-d39b-45f9-a8ad-4580fee3f04f",
+          "bdf293da-12fc-4bf6-9745-4a3b01c2de7a",
+          "b42c481c-a660-4e41-baf1-c61702af7069",
+          "e5573232-bdb5-4df0-9e7a-44195717924a",
+          "f7f43bc3-111f-4d54-961f-f3c2f5fedf23",
+          "5d336615-0e66-49aa-aa87-d52698f6359f"
+        ],
+        "answer": "[Naive RAG] Retrieved context:\nirs. \n(3) Annual Percentage Rate (APR) means the annual cost of credit to the \nborrower which includes interest rate and all other charges associated with the \ncredit facility. \n(4) Bank induced transaction means a transaction in the account initiated by \nthe bank as per its extant policy such as charges, fees, interest payments, \npenalties, taxes. \nNote: Illustrative list of bank induced transactions is as under: \n(i) All types of charges levied by banks including taxes deducted. \n(ii) Interest paid on savings bank account balances. \n(5) Bank Rate means the rate published by Reserve Bank in terms of Section \n49 of the Reserve Bank of India Act, 1934. \n(6) Benchmark Prime Lending Rate (BPLR) shall have the same meaning as \ndefined in the Reserve Bank of India (Commercial Banks - Interest Rates on \nAdvances) Directions, 2025 \n(7) Consumer Credit shall have the same meaning as defined in XBRL Returns \n\u2013 Harmonization of Banking Statistics dated January 04, 2018, as amended from \ntime to ",
+        "citations": [],
+        "abstained": false,
+        "metrics": {
+          "recall_at_k": 1.0,
+          "precision_at_k": 0.5,
+          "mrr": 1.0,
+          "groundedness": 0.0,
+          "answer_correctness": 0.0,
+          "citation_accuracy": 0.0,
+          "supersession_accuracy": 0.0,
+          "cross_document_accuracy": 1.0,
+          "latency_ms": 65.44
+        },
+        "latency": 65.44,
+        "created_at": "2026-12-21T06:04:50.399000"
+      }
+    ]
+  }
+}

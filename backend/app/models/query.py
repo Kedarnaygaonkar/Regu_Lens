@@ -18,13 +18,21 @@ class AnswerStatus(str, Enum):
 class Citation(BaseModel):
     document_id: str
     title: str
+    doc_title: Optional[str] = None
     issuer: Optional[str] = None
+    source_type: Optional[str] = None
+    binding_status: Optional[str] = None
+    source_url: Optional[str] = None
     section: Optional[str] = None
+    clause: Optional[str] = None
     page: Optional[int] = None
+    chunk_id: Optional[str] = None
     effective_date: Optional[datetime] = None
     document_status: Optional[str] = None
     claim_supported: str
     text_excerpt: Optional[str] = None
+    exact_snippet: Optional[str] = None
+    confidence: float = 0.0
 
 
 class SupersessionNote(BaseModel):
@@ -33,12 +41,13 @@ class SupersessionNote(BaseModel):
     target_document_id: Optional[str] = None
     relationship_type: Optional[str] = None
     effective_date: Optional[datetime] = None
+    effective_from: Optional[datetime] = None
 
 
 class EvidenceNode(BaseModel):
     """A node in the evidence graph."""
     node_id: str
-    node_type: str  # "document", "section", "chunk", "claim"
+    node_type: str  # "document", "section", "chunk", "claim", "question", "subquery", "answer"
     label: str
     document_id: Optional[str] = None
     section_number: Optional[str] = None
@@ -69,6 +78,7 @@ class SearchResponse(BaseModel):
 class AskRequest(BaseModel):
     question: str
     filters: Dict[str, Any] = Field(default_factory=dict)
+    document_id: Optional[str] = None  # Scope RAG to a single document (used on /documents/[id])
     top_k: int = Field(default=10, ge=1, le=50)
     include_superseded: bool = False
     use_cross_document_reasoning: bool = True
@@ -78,6 +88,11 @@ class AskResponse(BaseModel):
     question: str
     answer: str
     status: AnswerStatus
+    confidence: float = 0.0
+    abstained: bool = False
+    abstention_reason: Optional[str] = None
+    document_id_filter: Optional[str] = None
+    drift_warnings: List[str] = Field(default_factory=list)
     citations: List[Citation] = Field(default_factory=list)
     evidence: List[Dict[str, Any]] = Field(default_factory=list)
     related_documents: List[Dict[str, Any]] = Field(default_factory=list)
@@ -85,6 +100,7 @@ class AskResponse(BaseModel):
     evidence_graph: Optional[EvidenceGraph] = None
     latency_ms: float = 0.0
     retrieved_chunk_ids: List[str] = Field(default_factory=list)
+    generation_mode: str = "local_extractive"
 
 
 class QueryLog(BaseModel):
@@ -93,5 +109,7 @@ class QueryLog(BaseModel):
     retrieved_documents: List[str] = Field(default_factory=list)
     answer: Optional[str] = None
     citations: List[Dict[str, Any]] = Field(default_factory=list)
+    confidence: float = 0.0
+    abstained: bool = False
     latency: float = 0.0
     created_at: datetime = Field(default_factory=datetime.utcnow)

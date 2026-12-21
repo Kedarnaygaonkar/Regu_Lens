@@ -39,13 +39,14 @@ function StatCard({
 export default async function Dashboard() {
   const [health, docsData] = await Promise.allSettled([
     fetchHealth(),
-    fetchDocuments({ limit: 5 }),
+    fetchDocuments({ limit: 200 }),
   ]);
 
   const healthOk = health.status === "fulfilled" && health.value?.status === "healthy";
   const docs = docsData.status === "fulfilled" ? docsData.value : { documents: [], total: 0 };
+  const recentDocs = (docs.documents || []).slice(0, 5);
 
-  const statusCounts = docs.documents.reduce(
+  const statusCounts = (docs.documents || []).reduce(
     (acc: Record<string, number>, doc: { status: string }) => {
       acc[doc.status] = (acc[doc.status] || 0) + 1;
       return acc;
@@ -88,7 +89,7 @@ export default async function Dashboard() {
           <h2 className="text-lg font-bold text-white">Recent Documents</h2>
           <a href="/documents" className="btn-secondary">View All →</a>
         </div>
-        {docs.documents.length === 0 ? (
+        {recentDocs.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-4xl mb-3">◫</p>
             <p className="text-lg font-semibold mb-1 text-white">No documents yet</p>
@@ -98,7 +99,7 @@ export default async function Dashboard() {
           </div>
         ) : (
           <div className="space-y-3">
-            {docs.documents.map((doc: { document_id: string; title: string; issuer: string; status: string; publication_date?: string; document_type?: string }) => (
+            {recentDocs.map((doc: { document_id: string; title: string; issuer: string; status: string; publication_date?: string; document_type?: string }) => (
               <a
                 key={doc.document_id}
                 href={`/documents/${doc.document_id}`}
