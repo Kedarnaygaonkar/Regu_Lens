@@ -9,9 +9,9 @@ Measures at 1x, 5x, and 10x corpus multipliers:
   - Ingestion time (total & per-doc)
   - Embedding time & throughput (chunks/sec)
   - Storage / vector index size estimate (MB)
-  - SimHash near-duplicate detection time (s)
+  - SimHash fingerprint and bucket construction time (s)
   - Hybrid retrieval latency p50 / p95 (ms)
-  - Peak Python memory usage (MB via tracemalloc)
+  - Maximum of two process RSS readings in MB
 """
 from __future__ import annotations
 
@@ -20,7 +20,6 @@ import os
 import statistics
 import sys
 import time
-import tracemalloc
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -54,18 +53,18 @@ TEST_QUERIES = [
 ]
 
 
+from corpus import checked_documents
+
+
 def _load_real_seed_docs() -> List[Dict[str, Any]]:
-    manifest = json.loads((REPO_ROOT / "data" / "rbi_sebi_raw" / "manifest.json").read_text(encoding="utf-8"))
     seeds = []
-    for entry in manifest["documents"]:
-        if entry["status"] != "downloaded":
-            continue
+    for entry in checked_documents():
         p = Path(entry["local_path"])
-        if not p.exists():
-            continue
         t0 = time.perf_counter()
         # Disable OCR during repeated extraction for fast deterministic scaling load measurement
         extracted = extract_document(str(p), enable_ocr=False)
+        if extracted.is_empty:
+            raise ValueError(f"No content in {p.name}")
         sections = detect_structure(extracted)
         parse_s = time.perf_counter() - t0
         seeds.append({"entry": entry, "sections": sections, "parse_s": parse_s})
@@ -116,7 +115,7 @@ def _benchmark_scale(multiplier: int, seeds: List[Dict[str, Any]], emb) -> Dict[
             sec_map = {}
             for sec in seed["sections"]:
                 sid = str(uuid.uuid4())
-                sec_map[sec.section_number] = sid
+                sec_map[f"{len(sec_map)}:occurrence"] = sid
             total_sections += len(sec_map)
 
             chunks = structure_aware_chunk(
@@ -220,7 +219,7 @@ def main():
         "storage_backend": "mongomock (isolated ReguLens_Bench)",
         "embedding_provider": emb.model_name,
         "embedding_dimensions": emb.dimensions,
-        "note": "1x uses the 8 authentic RBI PDFs from data/rbi_sebi_raw/; 5x and 10x repeat load strictly inside the isolated benchmark DB (never mixed into /ask or evaluation).",
+        "note": "1x uses verified PDFs parsed once without OCR. Timings exclude parsing. 5x and 10x repeat load strictly inside the isolated benchmark DB (never mixed into /ask or evaluation).",
         "results": results,
     }
     json_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -233,7 +232,7 @@ def main():
         f"- **Embeddings**: `{payload['embedding_provider']}` ({payload['embedding_dimensions']}-dim float32)",
         f"- **Isolation Note**: {payload['note']}",
         "",
-        "| Scale | Docs | Sections | Chunks | Ingest (s) | Embed (chunks/s) | Text (MB) | Vector Est. (MB) | SimHash Dedup (s) | Retrieval p50 (ms) | Retrieval p95 (ms) | Peak Mem (MB) |",
+        "| Scale | Docs | Sections | Chunks | Post-parse load (s) | Embed (chunks/s) | Text (MB) | Vector Est. (MB) | SimHash buckets (s) | Retrieval p50 (ms) | Retrieval p95 (ms) | Max sampled RSS (MB) |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for r in results:

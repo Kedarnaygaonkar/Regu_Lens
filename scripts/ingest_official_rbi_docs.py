@@ -3,7 +3,7 @@ Batch Ingestion Script for Official RBI Documents into ReguLens.
 
 Fixes the earlier broken route (/upload -> /documents/upload) and enum values
 ("Master Direction" -> "MASTER_DIRECTION", "ACTIVE" -> "CURRENT"), targets
-`data/rbi_raw/`, reads `manifest.json` metadata when available, and supports
+`data/rbi_sebi_raw/`, reads `manifest.json` metadata when available, and supports
 both API mode and direct pipeline mode (`--direct`).
 
 Usage:
@@ -32,7 +32,7 @@ logging.basicConfig(
 logger = logging.getLogger("rbi_ingest")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-RBI_DIR = REPO_ROOT / "data" / "rbi_raw"
+RBI_DIR = REPO_ROOT / "data" / "rbi_sebi_raw"
 API_URL = "http://localhost:8000/documents/upload"
 SUPPORTED_EXTS = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff", ".txt"}
 
@@ -68,7 +68,9 @@ def _infer_meta(path: Path, manifest_map: Dict[str, Dict[str, Any]]) -> Dict[str
             "source_url": m.get("url") or m.get("source_url") or "",
             "effective_date": m.get("effective_date") or "",
             "version": m.get("version") or "",
-            "status": "CURRENT",
+            "status": "GUIDANCE" if binding == "non_binding_guidance" else "CURRENT",
+            "issuer": m.get("issuer") or "Reserve Bank of India",
+            "publication_date": m.get("publication_date") or "",
         }
     if "poster" in low:
         source_type, doc_type, binding = "poster", "POSTER", "non_binding_guidance"
@@ -98,7 +100,8 @@ def ingest_via_api(file_path: Path, meta: Dict[str, str], api_url: str) -> bool:
             files = {"file": (file_path.name, f, mime)}
             data = {
                 "title": meta["title"],
-                "issuer": "Reserve Bank of India",
+                "issuer": meta.get("issuer", "Reserve Bank of India"),
+                "publication_date": meta.get("publication_date", ""),
                 "document_type": meta["document_type"],
                 "source_type": meta["source_type"],
                 "binding_status": meta["binding_status"],
@@ -144,7 +147,8 @@ def ingest_direct(file_path: Path, meta: Dict[str, str]) -> bool:
 
     doc_meta = DocumentCreate(
         title=meta["title"],
-        issuer="Reserve Bank of India",
+        issuer=meta.get("issuer", "Reserve Bank of India"),
+        publication_date=datetime.fromisoformat(meta["publication_date"]) if meta.get("publication_date") else None,
         document_type=DocumentType(meta["document_type"]),
         source_type=meta["source_type"],
         binding_status=meta["binding_status"],
@@ -167,8 +171,8 @@ def ingest_direct(file_path: Path, meta: Dict[str, str]) -> bool:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Ingest official RBI documents from data/rbi_raw/")
-    parser.add_argument("--dir", type=str, default="", help="Source directory (default: data/rbi_raw)")
+    parser = argparse.ArgumentParser(description="Ingest official RBI documents from data/rbi_sebi_raw/")
+    parser.add_argument("--dir", type=str, default="", help="Source directory (default: data/rbi_sebi_raw)")
     parser.add_argument("--api-url", type=str, default=API_URL, help="Upload endpoint URL")
     parser.add_argument("--direct", action="store_true", help="Ingest directly via Python pipeline (skip HTTP)")
     parser.add_argument("--limit", type=int, default=0, help="Limit number of files")
@@ -183,6 +187,9 @@ def main():
         p for p in target_dir.iterdir()
         if p.is_file() and p.suffix.lower() in SUPPORTED_EXTS
     )
+    if target_dir.resolve() in (RBI_DIR.resolve(), RBI_DIR.with_name("supplemental").resolve()):
+        from corpus import checked_documents
+        files = [Path(e["local_path"]) for e in checked_documents(target_dir)]
     if not files:
         logger.warning(f"No ingestible files in {target_dir}. Run scripts/download_rbi_docs.py first.")
         return
@@ -201,6 +208,8 @@ def main():
             time.sleep(0.3)
 
     logger.info(f"Ingestion complete: {ok}/{len(files)} document(s) processed.")
+    if ok != len(files):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

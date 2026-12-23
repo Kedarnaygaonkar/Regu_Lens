@@ -2,76 +2,31 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
-const navItems = [
-  { href: "/", label: "Dashboard", icon: "⬡" },
-  { href: "/upload", label: "Upload", icon: "⬆" },
-  { href: "/documents", label: "Documents", icon: "◫" },
-  { href: "/search", label: "Search", icon: "◎" },
-  { href: "/ask", label: "Ask AI", icon: "◈" },
-  { href: "/relationships", label: "Relationships", icon: "◇" },
-  { href: "/detection", label: "Drift & Audit", icon: "△" },
-  { href: "/evaluation", label: "Evaluation", icon: "◉" },
+const items = [
+  ["/", "Dashboard", "M3 3h7v8H3z M14 3h7v5h-7z M3 15h7v6H3z M14 12h7v9h-7z"],
+  ["/ask","Ask AI","M3 4h18v13H9l-6 4z M8 9h8 M8 13h5"],
+  ["/search","Search","M16 16l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0"],
+  ["/documents","Documents","M5 3h9l5 5v13H5z M14 3v6h5 M9 13h6 M9 17h5"],
+  ["/upload","Upload","M12 16V3 M6 9l6-6 6 6 M3 15v6h18v-6"],
+  ["/relationships","Relationships","M9 5H3v5h6z M21 14h-6v5h6z M9 7h6v7 M6 10v7h9"],
+  ["/detection","Drift & audit","M12 2l9 4v6q-1 7-9 10-8-3-9-10V6z M8 12l3 3 5-6"],
+  ["/evaluation","Evaluation","M4 3v17h17 M8 15v-4 M13 15V5 M18 15V8"],
 ];
 
-export function Sidebar() {
-  const pathname = usePathname();
-
-  return (
-    <aside
-      className="fixed left-0 top-0 h-full w-64 border-r z-50 flex flex-col"
-      style={{
-        background: "rgba(3, 7, 18, 0.95)",
-        backdropFilter: "blur(20px)",
-        borderColor: "rgba(99, 102, 241, 0.15)",
-      }}
-    >
-      <div className="p-6 border-b" style={{ borderColor: "rgba(99, 102, 241, 0.15)" }}>
-        <div className="flex items-center gap-3">
-          <div
-            className="w-9 h-9 rounded-lg flex items-center justify-center text-white font-black text-lg"
-            style={{ background: "linear-gradient(135deg, #6366f1, #06b6d4)" }}
-          >
-            R
-          </div>
-          <div>
-            <h1 className="font-black text-white text-base tracking-tight">ReguLens</h1>
-            <p className="text-xs" style={{ color: "#64748b" }}>
-              Regulatory Intelligence
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <nav className="flex-1 p-3 space-y-1 overflow-auto">
-        {navItems.map((item) => {
-          const isActive =
-            item.href === "/"
-              ? pathname === "/"
-              : pathname === item.href || pathname.startsWith(item.href + "/");
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`sidebar-link ${isActive ? "active" : ""}`}
-            >
-              <span className="text-base w-5 text-center">{item.icon}</span>
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="p-4 border-t" style={{ borderColor: "rgba(99, 102, 241, 0.15)" }}>
-        <div className="rounded-lg p-3" style={{ background: "rgba(99, 102, 241, 0.08)" }}>
-          <p className="text-xs font-semibold mb-1" style={{ color: "#6366f1" }}>
-            ReguLens v1.1
-          </p>
-          <p className="text-xs" style={{ color: "#64748b" }}>
-            RBI Corpus · Citation-Locked
-          </p>
-        </div>
-      </div>
-    </aside>
-  );
+export function Sidebar(){
+  const path = usePathname();
+  const [open,setOpen] = useState(false);
+  return <aside className={"rail "+(open?"expanded":"")} onKeyDown={e=>{if(e.key==="Escape")setOpen(false)}}>
+    <div className="brand"><Link href="/" onClick={()=>setOpen(false)}>
+      <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="13" stroke="currentColor" strokeWidth="3"/><circle cx="16" cy="16" r="8" stroke="currentColor" strokeWidth="1.5"/><path d="M25 25l9 9M9 16h14" stroke="currentColor" strokeWidth="3"/></svg>ReguLens</Link>
+      <button aria-controls="primary" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?"Close ✕":"Menu ☰"}</button></div>
+    <nav id="primary" aria-label="Main navigation">{items.map(([href,label,d],i)=><div key={href}>
+      {[0,3,5].includes(i)&&<small>{i===0?"Workspace":i===3?"Library":"Analysis"}</small>}
+      <Link href={href} aria-current={(path===href||path.startsWith(href+"/"))?"page":undefined} onClick={()=>setOpen(false)}>
+        <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" fill="none" aria-hidden="true"><path d={d}/></svg>{label}
+      </Link></div>)}</nav>
+    <div className="railFoot">ReguLens <span>v1.1</span><p>Regulatory research</p></div>
+  </aside>
 }

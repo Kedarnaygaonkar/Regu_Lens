@@ -41,6 +41,7 @@ class SubQuery:
     filters: Dict[str, Any] = field(default_factory=dict)
     purpose: str = "retrieval"  # "retrieval" | "comparison" | "supersession_check"
     requires_supersession_check: bool = False
+    source_clause: str = ""
 
 
 @dataclass

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ask } from "@/lib/api";
 
 interface Citation {
@@ -12,6 +12,7 @@ interface Citation {
   section?: string;
   clause?: string;
   page?: number;
+  document_status?: string;
   claim_supported: string;
   exact_snippet?: string;
   text_excerpt?: string;
@@ -19,6 +20,7 @@ interface Citation {
 }
 
 interface SupersessionNote {
+  references?: string[];
   description: string;
   source_document_id?: string;
   target_document_id?: string;
@@ -61,6 +63,8 @@ function StatusBadge({ status, abstained }: { status: string; abstained?: boolea
   const display = abstained ? "ABSTAINED" : status;
   const colors: Record<string, string> = {
     CURRENT: "#10b981",
+    REVIEW_REQUIRED: "#eab308",
+    GUIDANCE: "#06b6d4",
     HISTORICAL: "#6366f1",
     CONFLICTING: "#f59e0b",
     INSUFFICIENT_EVIDENCE: "#ef4444",
@@ -87,33 +91,59 @@ export default function AskPage() {
   const [response, setResponse] = useState<AskResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [asOf, setAsOf] = useState("");
   const [includeSuperseded, setIncludeSuperseded] = useState(false);
   const [activeTab, setActiveTab] = useState<"citations" | "evidence" | "graph">("citations");
 
-  const handleAsk = async (q: string = question) => {
+  const [copyLabel,setCopyLabel] = useState("Copy with sources");
+  const handleAsk = useCallback(async (q: string) => {
+    setCopyLabel("Copy with sources");
     if (!q.trim()) return;
     setLoading(true);
     setError(null);
     setResponse(null);
     setActiveTab("citations");
     try {
-      const res = await ask(q, 10, includeSuperseded);
+      const res = await ask(q, 10, includeSuperseded, undefined, asOf);
       setResponse(res);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to generate answer.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [asOf, includeSuperseded]);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      try {
+        const q = sessionStorage.getItem("regulens.pending");
+        if (q) {
+          sessionStorage.removeItem("regulens.pending");
+          setQuestion(q);
+          void handleAsk(q);
+        }
+      } catch { /* Direct questions still work without storage. */ }
+    });
+    return () => cancelAnimationFrame(id);
+  }, [handleAsk]);
+
+  function showSource(n:number) {
+    setActiveTab("citations");
+    requestAnimationFrame(() => {
+      const card = document.getElementById("source-"+n);
+      card?.focus({preventScroll:true});
+      card?.scrollIntoView({block:"center"});
+    });
+  }
 
   return (
-    <div className="p-8">
+    <div className="desk askDesk">
       <div className="mb-8">
         <h1 className="text-3xl font-black mb-2">
-          <span className="gradient-text">Citation-Locked Ask AI</span>
+          <span className="gradient-text">Ask AI with citations</span>
         </h1>
         <p style={{ color: "#94a3b8" }}>
-          Every claim is locked to an RBI document title, page/clause, binding status, and verbatim snippet. Low-confidence queries abstain.
+          Check the cited passage, source status and effective date. Match scores measure relevance.
         </p>
       </div>
 
@@ -121,13 +151,16 @@ export default function AskPage() {
       <div className="glass-card p-6 mb-6">
         <textarea
           className="search-input w-full p-4 text-base resize-none mb-4"
-          rows={3}
+          rows={3} disabled={loading} aria-label="Your question"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Ask about RBI KYC, KFS/APR, penal charges, digital fraud liability, or ombudsman rules…"
-          onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleAsk(); }}
+          onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleAsk(question); }}
         />
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap gap-3 items-center justify-between">
+          <label className="flex items-center gap-2 text-sm text-slate-300">
+            As of <input type="date" className="search-input px-2 py-1" value={asOf} onChange={e => setAsOf(e.target.value)} />
+          </label>
           <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: "#94a3b8" }}>
             <input
               type="checkbox"
@@ -135,25 +168,25 @@ export default function AskPage() {
               onChange={(e) => setIncludeSuperseded(e.target.checked)}
               className="accent-indigo-500"
             />
-            Include superseded / historical documents
+            Include historical documents
           </label>
           <button
             className="btn-primary px-8 py-3"
-            onClick={() => handleAsk()}
+            onClick={() => handleAsk(question)}
             disabled={loading || !question.trim()}
           >
             {loading ? "Verifying…" : "Ask →"}
           </button>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-2">
-          {EXAMPLE_QUESTIONS.map((q) => (
+        <div hidden={!!response} className="mt-4 flex flex-wrap gap-2">
+          {EXAMPLE_QUESTIONS.map((q,i) => (
             <button
-              key={q}
+              key={q} title={q} disabled={loading}
               className="btn-secondary text-xs text-left"
               onClick={() => { setQuestion(q); handleAsk(q); }}
             >
-              {q.length > 58 ? q.substring(0, 58) + "…" : q}
+              {["Fraud liability","KFS validity","Penal charges","KYC checks","SEBI scope"][i]}
             </button>
           ))}
         </div>
@@ -166,7 +199,7 @@ export default function AskPage() {
       )}
 
       {loading && (
-        <div className="glass-card p-8 text-center">
+        <div role="status" className="glass-card p-8 text-center">
           <div className="w-12 h-12 border-2 border-indigo-500 border-t-transparent rounded-full mx-auto mb-4 animate-spin" />
           <p className="text-lg font-semibold text-white mb-1">Running hybrid retrieval & citation verification…</p>
         </div>
@@ -188,7 +221,7 @@ export default function AskPage() {
             <div className="flex items-center gap-3 flex-wrap mb-4">
               <StatusBadge status={response.status} abstained={response.abstained} />
               <span className="text-xs font-semibold" style={{ color: "#06b6d4" }}>
-                Confidence: {Math.round((response.confidence || 0) * 100)}%
+                Evidence match: {Math.round((response.confidence || 0) * 100)}%
               </span>
               <span className="text-xs" style={{ color: "#64748b" }}>
                 {response.latency_ms.toFixed(0)}ms · {response.citations.length} citations · mode: {response.generation_mode || "extractive"}
@@ -197,7 +230,7 @@ export default function AskPage() {
 
             {response.abstention_reason && (
               <div className="rounded-lg p-3 mb-4 text-xs" style={{ background: "rgba(245, 158, 11, 0.1)", border: "1px solid rgba(245, 158, 11, 0.3)", color: "#fbbf24" }}>
-                <strong>Low-confidence abstention:</strong> {response.abstention_reason}
+                <strong>Reason for abstaining</strong> {response.abstention_reason}
               </div>
             )}
 
@@ -206,9 +239,20 @@ export default function AskPage() {
               style={{ background: "rgba(16, 185, 129, 0.05)", borderLeft: "3px solid #10b981" }}
             >
               <p className="text-sm font-semibold mb-2" style={{ color: "#10b981" }}>
-                Grounded Answer
+                Answer
+                <button className="copy" onClick={async()=>{
+                  const refs=response.citations.map((c,i)=>"[E"+(i+1)+"] "+(c.doc_title||c.title)+(c.page?" · p. "+c.page:""));
+                  try {
+                    await navigator.clipboard.writeText([response.answer,...refs].join("\n"));
+                    setCopyLabel("Copied");
+                  } catch { setCopyLabel("Copy unavailable") }
+                }}>{copyLabel}</button>
               </p>
-              <p className="text-white leading-relaxed whitespace-pre-wrap text-sm">{response.answer}</p>
+              <p className="text-white leading-relaxed whitespace-pre-wrap text-base">{response.answer.split(/(\[E\d+\])/g).map((part,i)=>{
+                const n=Number(part.slice(2,-1));
+                return /^\[E\d+\]$/.test(part)&&response.citations[n-1] ?
+                  <button className="refLink" aria-label={"Show source "+n} key={i} onClick={()=>showSource(n)}>{part}</button> : part;
+              })}</p>
             </div>
           </div>
 
@@ -224,6 +268,8 @@ export default function AskPage() {
                     style={{ background: "rgba(245, 158, 11, 0.08)", border: "1px solid rgba(245, 158, 11, 0.2)", color: "#fbbf24" }}
                   >
                     {note.description}
+                  {note.references?.filter(url => /^https:\/\/(www\.)?rbi\.org\.in\//i.test(url)).map((url, i) =>
+                    <a className="ml-2 underline text-cyan-300" key={url} href={url} target="_blank" rel="noopener noreferrer">RBI source {i+1}</a>)}
                   </div>
                 ))}
               </div>
@@ -256,7 +302,7 @@ export default function AskPage() {
                   {response.citations.map((cite, i) => {
                     const isBinding = cite.binding_status === "binding";
                     return (
-                      <div key={i} className="citation-card">
+                      <div key={i} id={"source-"+(i+1)} tabIndex={-1} className="citation-card">
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
@@ -267,6 +313,7 @@ export default function AskPage() {
                               >
                                 {cite.doc_title || cite.title}
                               </a>
+                              {cite.document_status && (cite.document_status!=='GUIDANCE'||!cite.binding_status) && <span className="badge">{cite.document_status}</span>}
                               {cite.binding_status && (
                                 <span
                                   className="badge"
@@ -291,7 +338,7 @@ export default function AskPage() {
                           </span>
                         </div>
                         <p className="text-xs mt-2" style={{ color: "#94a3b8" }}>
-                          <strong>Claim:</strong> {cite.claim_supported}
+                          {cite.claim_supported !== cite.exact_snippet && <><strong>Claim</strong> {cite.claim_supported}</>}
                         </p>
                         {(cite.exact_snippet || cite.text_excerpt) && (
                           <blockquote
@@ -320,7 +367,7 @@ export default function AskPage() {
                       className="p-4 rounded-lg"
                       style={{ background: "rgba(99, 102, 241, 0.05)", border: "1px solid rgba(99, 102, 241, 0.12)" }}
                     >
-                      <div className="flex items-center justify-between mb-2">
+                      <div className="flex flex-wrap gap-3 items-center justify-between mb-2">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-xs font-bold" style={{ color: "#6366f1" }}>#{i + 1}</span>
                           <a href={`/documents/${ev.document_id}`} className="text-sm font-semibold hover:underline" style={{ color: "#818cf8" }}>

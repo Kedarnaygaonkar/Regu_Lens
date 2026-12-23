@@ -6,6 +6,7 @@ Used for comparison against the structure-aware chunker.
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from typing import List
 
@@ -31,6 +32,8 @@ def naive_chunk_text(
     chars_per_chunk = chunk_size * 4
     chars_overlap = overlap * 4
 
+    if chars_per_chunk <= 0 or not 0 <= chars_overlap < chars_per_chunk:
+        raise ValueError("Chunk overlap must be nonnegative and smaller than chunk size")
     chunks = []
     start = 0
     chunk_index = 0
@@ -41,6 +44,9 @@ def naive_chunk_text(
         chunk_text = text[start:end].strip()
 
         if chunk_text:
+            markers = list(re.finditer(r"\[PAGE (\d+)\]", text[:end]))
+            first = next((int(m[1]) for m in reversed(markers) if m.start() <= start), page_start)
+            last = int(markers[-1][1]) if markers else first
             chunk_id = str(uuid.uuid4())
             chunks.append(
                 ChunkModel(
@@ -49,8 +55,8 @@ def naive_chunk_text(
                     section_id=None,
                     chunk_index=chunk_index,
                     text=chunk_text,
-                    page_start=page_start,
-                    page_end=page_start,
+                    page_start=first,
+                    page_end=last,
                     content_hash=sha256_hash(chunk_text),
                     chunk_type=ChunkType.TEXT,
                     document_status=document_status,

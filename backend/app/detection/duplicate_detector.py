@@ -97,40 +97,39 @@ def _make_provenance_ref(chunk: Dict[str, Any], score: float, sim_type: str) -> 
     }
 
 
-def _link_canonical_provenance(
-    chunks_col,
-    canonical: Dict[str, Any],
-    members: List[Dict[str, Any]],
-    sim_type: str,
-) -> None:
-    """Attach `canonical_chunk_id` and `provenance_refs` without deleting any chunk."""
-    canon_id = canonical["chunk_id"]
-    all_refs = [_make_provenance_ref(canonical, 1.0, "CANONICAL")]
-    for m in members:
-        all_refs.append(m["provenance"])
-
-    chunks_col.update_one(
-        {"chunk_id": canon_id},
-        {"$set": {"canonical_chunk_id": canon_id, "provenance_refs": all_refs}},
-    )
-    for m in members:
-        chunks_col.update_one(
-            {"chunk_id": m["chunk_id"]},
-            {
-                "$set": {
-                    "canonical_chunk_id": canon_id,
-                    "provenance_refs": [
-                        _make_provenance_ref(canonical, m["similarity_score"], sim_type)
-                    ],
-                }
-            },
-        )
+def _record_pairs(db, chunk, matches, kind):
+    """One unordered pair per detector, with stable IDs across scans and directions."""
+    chunks = db[Collections.CHUNKS]
+    groups = db[Collections.DUPLICATE_GROUPS]
+    created = []
+    for match in matches:
+        score = match["similarity_score"]
+        a = _make_provenance_ref(chunk, score, kind)
+        b = match["provenance"]
+        left, right = sorted((a, b), key=lambda ref: ref["chunk_id"])
+        key = f"{kind}:{left['chunk_id']}:{right['chunk_id']}"
+        group = {
+            "group_id": str(uuid.uuid5(uuid.NAMESPACE_URL, key)),
+            "canonical_chunk_id": left["chunk_id"],
+            "members": [{k: right[k] for k in ("chunk_id", "document_id", "similarity_score")}],
+            "provenance_refs": [left, right], "similarity_type": kind,
+            "similarity_score": score, "created_at": datetime.now(timezone.utc),
+        }
+        result = groups.update_one({"group_id": group["group_id"]}, {"$setOnInsert": group}, upsert=True)
+        if result.upserted_id is None:
+            continue
+        for here, other in ((left, right), (right, left)):
+            chunks.update_one({"chunk_id": here["chunk_id"]}, {
+                "$min": {"canonical_chunk_id": left["chunk_id"]},
+                "$addToSet": {"provenance_refs": other},
+            })
+        created.append(group)
+    return created
 
 
 def detect_exact_duplicates(document_id: str) -> List[Dict[str, Any]]:
     db = get_sync_db()
     chunks_col = db[Collections.CHUNKS]
-    groups_col = db[Collections.DUPLICATE_GROUPS]
 
     our_chunks = list(
         chunks_col.find(
@@ -159,9 +158,6 @@ def detect_exact_duplicates(document_id: str) -> List[Dict[str, Any]]:
         if not duplicates:
             continue
 
-        if groups_col.find_one({"canonical_chunk_id": chunk["chunk_id"], "similarity_type": "EXACT"}):
-            continue
-
         members = [
             {
                 "chunk_id": d["chunk_id"],
@@ -171,19 +167,7 @@ def detect_exact_duplicates(document_id: str) -> List[Dict[str, Any]]:
             }
             for d in duplicates
         ]
-        group = {
-            "group_id": str(uuid.uuid4()),
-            "canonical_chunk_id": chunk["chunk_id"],
-            "members": [{"chunk_id": m["chunk_id"], "document_id": m["document_id"], "similarity_score": 1.0} for m in members],
-            "provenance_refs": [m["provenance"] for m in members],
-            "similarity_type": "EXACT",
-            "similarity_score": 1.0,
-            "created_at": datetime.now(timezone.utc),
-        }
-        groups_col.insert_one(group)
-        _link_canonical_provenance(chunks_col, chunk, members, "EXACT")
-        groups_created.append(group)
-
+        groups_created.extend(_record_pairs(db, chunk, members, "EXACT"))
     return groups_created
 
 
@@ -197,7 +181,6 @@ def detect_near_duplicates(
     """
     db = get_sync_db()
     chunks_col = db[Collections.CHUNKS]
-    groups_col = db[Collections.DUPLICATE_GROUPS]
 
     our_chunks = list(
         chunks_col.find(
@@ -255,22 +238,7 @@ def detect_near_duplicates(
         if not near_dups:
             continue
 
-        if groups_col.find_one({"canonical_chunk_id": our_c["chunk_id"], "similarity_type": "NEAR_DUPLICATE"}):
-            continue
-
-        best_score = max(d["similarity_score"] for d in near_dups)
-        group = {
-            "group_id": str(uuid.uuid4()),
-            "canonical_chunk_id": our_c["chunk_id"],
-            "members": [{"chunk_id": d["chunk_id"], "document_id": d["document_id"], "similarity_score": d["similarity_score"]} for d in near_dups],
-            "provenance_refs": [d["provenance"] for d in near_dups],
-            "similarity_type": "NEAR_DUPLICATE",
-            "similarity_score": best_score,
-            "created_at": datetime.now(timezone.utc),
-        }
-        groups_col.insert_one(group)
-        _link_canonical_provenance(chunks_col, our_c, near_dups, "NEAR_DUPLICATE")
-        groups_created.append(group)
+        groups_created.extend(_record_pairs(db, our_c, near_dups, "NEAR_DUPLICATE"))
 
     logger.info(f"SimHash near-duplicate detection: {len(groups_created)} groups for {document_id}")
     return groups_created
@@ -283,7 +251,6 @@ def detect_semantic_duplicates(
     """Find semantically similar chunks via vectorized cosine similarity on embeddings."""
     db = get_sync_db()
     chunks_col = db[Collections.CHUNKS]
-    groups_col = db[Collections.DUPLICATE_GROUPS]
 
     our_chunks = list(
         chunks_col.find(
@@ -339,22 +306,7 @@ def detect_semantic_duplicates(
         if not sem_dups:
             continue
 
-        if groups_col.find_one({"canonical_chunk_id": our_c["chunk_id"], "similarity_type": "SEMANTIC"}):
-            continue
-
-        best_score = max(d["similarity_score"] for d in sem_dups)
-        group = {
-            "group_id": str(uuid.uuid4()),
-            "canonical_chunk_id": our_c["chunk_id"],
-            "members": [{"chunk_id": d["chunk_id"], "document_id": d["document_id"], "similarity_score": d["similarity_score"]} for d in sem_dups],
-            "provenance_refs": [d["provenance"] for d in sem_dups],
-            "similarity_type": "SEMANTIC",
-            "similarity_score": best_score,
-            "created_at": datetime.now(timezone.utc),
-        }
-        groups_col.insert_one(group)
-        _link_canonical_provenance(chunks_col, our_c, sem_dups, "SEMANTIC")
-        groups_created.append(group)
+        groups_created.extend(_record_pairs(db, our_c, sem_dups, "SEMANTIC"))
 
     logger.info(f"Semantic duplicate detection: {len(groups_created)} groups for {document_id}")
     return groups_created

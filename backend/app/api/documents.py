@@ -31,6 +31,8 @@ from app.models.document import (
 )
 from app.models.relationship import DocumentRelationshipCreate
 
+from app.detection.supersession_engine import version_snapshot
+
 router = APIRouter(prefix="/documents", tags=["Documents"])
 
 ALLOWED_EXTENSIONS = PDF_EXTENSIONS | IMAGE_EXTENSIONS | {".txt", ".md"}
@@ -70,13 +72,13 @@ async def upload_document(
         if publication_date:
             try:
                 pub_dt = datetime.fromisoformat(publication_date)
-            except ValueError:
-                pass
+            except ValueError as exc:
+                raise HTTPException(422, "Invalid ISO date") from exc
         if effective_date:
             try:
                 eff_dt = datetime.fromisoformat(effective_date)
-            except ValueError:
-                pass
+            except ValueError as exc:
+                raise HTTPException(422, "Invalid ISO date") from exc
 
         resolved_source, resolved_binding = infer_source_and_binding(
             document_type, source_type, binding_status
@@ -124,6 +126,7 @@ def list_documents(
     limit: int = Query(50, ge=1, le=200),
 ):
     """List documents with optional filtering and section/chunk counts."""
+    version_snapshot()
     db = get_sync_db()
     filter_doc: Dict[str, Any] = {}
     if status:
@@ -157,6 +160,7 @@ def list_documents(
 @router.get("/{document_id}", summary="Get document details")
 def get_document(document_id: str):
     db = get_sync_db()
+    version_snapshot()
     doc = db[Collections.DOCUMENTS].find_one({"document_id": document_id}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail=f"Document {document_id} not found")
@@ -204,4 +208,4 @@ def add_document_relationship(document_id: str, rel: DocumentRelationshipCreate)
         )
         return created.model_dump()
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=422, detail=str(e))

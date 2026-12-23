@@ -6,6 +6,7 @@ from __future__ import annotations
 import logging
 import os
 
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -25,7 +26,17 @@ from app.utils.logging import setup_logging
 setup_logging("DEBUG" if os.getenv("DEBUG", "false").lower() == "true" else "INFO")
 logger = logging.getLogger(__name__)
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    startup_event()
+    try:
+        yield
+    finally:
+        shutdown_event()
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="ReguLens API",
     description=(
         "Version-Aware Regulatory Intelligence & Retrieval System for Reserve Bank of India (RBI) "
@@ -59,7 +70,6 @@ app.include_router(detection_router)
 app.include_router(evaluation_router)
 
 
-@app.on_event("startup")
 def startup_event():
     logger.info("ReguLens API starting up…")
     settings = get_settings()
@@ -78,7 +88,6 @@ def startup_event():
     logger.info("ReguLens API ready")
 
 
-@app.on_event("shutdown")
 def shutdown_event():
     logger.info("ReguLens API shutting down")
 

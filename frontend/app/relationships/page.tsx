@@ -27,6 +27,7 @@ interface RelItem {
   confidence: number;
   effective_from?: string;
   evidence?: string[];
+  metadata?: { scope?: string; origin?: string; references?: string[] };
   source_info?: { document_id: string; title: string; status: string };
   target_info?: { document_id: string; title: string; status: string };
 }
@@ -44,6 +45,7 @@ const REL_TYPE_COLORS: Record<string, string> = {
 export default function RelationshipsPage() {
   const [docs, setDocs] = useState<Doc[]>([]);
   const [rels, setRels] = useState<RelItem[]>([]);
+  const [asOf, setAsOf] = useState("");
   const [filterType, setFilterType] = useState("");
   const [sourceId, setSourceId] = useState("");
   const [targetId, setTargetId] = useState("");
@@ -53,21 +55,30 @@ export default function RelationshipsPage() {
   const [saving, setSaving] = useState(false);
   const [detecting, setDetecting] = useState(false);
   const [detectMsg, setDetectMsg] = useState("");
-  const [resolved, setResolved] = useState<{ operative_document?: { title: string; status: string }; is_superseded?: boolean; chain?: Array<{ document_id: string; title: string; status: string }> } | null>(null);
+  const [resolved, setResolved] = useState<{ scope_notes?: string[]; operative_document?: { title: string; status: string }; is_superseded?: boolean; chain?: Array<{ document_id: string; title: string; status: string }> } | null>(null);
   const [error, setError] = useState("");
 
-  const loadData = async (type = filterType) => {
+  const loadData = async (type: string) => {
     const [d, r] = await Promise.all([
       fetchDocuments({ limit: 100 }).catch(() => ({ documents: [] })),
       fetchAllRelationships(type || undefined).catch(() => ({ relationships: [] })),
     ]);
-    setDocs(d.documents || []);
-    setRels(r.relationships || []);
+    return { docs: d.documents || [], rels: r.relationships || [] };
+  };
+
+  const refresh = async () => {
+    const next = await loadData(filterType);
+    setDocs(next.docs);
+    setRels(next.rels);
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    let active = true;
+    void loadData(filterType).then(next => {
+      if (active) { setDocs(next.docs); setRels(next.rels); }
+    });
+    return () => { active = false; };
+  }, [filterType]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,7 +98,8 @@ export default function RelationshipsPage() {
         confidence: 1.0,
       });
       setEvidenceText("");
-      await loadData();
+      setResolved(null);
+      await refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to save relationship");
     } finally {
@@ -97,7 +109,8 @@ export default function RelationshipsPage() {
 
   const handleDelete = async (id: string) => {
     await deleteRelationship(id);
-    await loadData();
+    setResolved(null);
+    await refresh();
   };
 
   const handleAutoDetect = async () => {
@@ -105,16 +118,17 @@ export default function RelationshipsPage() {
     setDetectMsg("");
     try {
       const res = await autoDetectRelationships();
-      setDetectMsg(`Scanned ${res.documents_scanned} documents, processed ${res.links_processed} cross-document link(s).`);
-      await loadData();
+      setDetectMsg(`Scanned ${res.documents_scanned} documents, added ${res.links_processed} link(s), including ${res.reviewed_links ?? 0} from the reviewed catalogue.`);
+      setResolved(null);
+      await refresh();
     } finally {
       setDetecting(false);
     }
   };
 
   const handleResolve = async (docId: string) => {
-    if (!docId) return;
-    const res = await resolveOperativeRule(docId);
+    if (!docId) return setResolved(null);
+    const res = await resolveOperativeRule(docId, asOf);
     setResolved(res);
   };
 
@@ -195,7 +209,9 @@ export default function RelationshipsPage() {
         </button>
         {detectMsg && <span className="text-xs text-cyan-300">{detectMsg}</span>}
         <div className="ml-auto flex items-center gap-2">
-          <select
+          <label className="text-sm">As of <input className="search-input p-1" type="date" value={asOf}
+            onChange={e => { setAsOf(e.target.value); setResolved(null); }} /></label>
+          <select key={asOf}
             className="search-input px-3 py-1.5 text-xs"
             onChange={(e) => handleResolve(e.target.value)}
             defaultValue=""
@@ -210,14 +226,16 @@ export default function RelationshipsPage() {
         </div>
       </div>
 
+      {resolved && !resolved.operative_document && <p role="status">No operative document found for this date.</p>}
       {resolved && resolved.operative_document && (
         <div className="glass-card p-4 mb-6" style={{ borderColor: "rgba(16,185,129,0.4)" }}>
           <p className="text-xs font-bold mb-1" style={{ color: "#10b981" }}>
-            Operative Rule Resolution {resolved.is_superseded ? "(Original was SUPERSEDED)" : "(Currently operative)"}
+            Operative Rule Resolution {resolved.is_superseded ? "(Original was SUPERSEDED)" : "(Operative on selected date)"}
           </p>
           <p className="text-sm text-white font-semibold">
             Operative: {resolved.operative_document.title} [{resolved.operative_document.status}]
           </p>
+          {resolved.scope_notes?.map(note => <p className="text-sm mt-2 text-amber-200" key={note}>{note}</p>)}
           {resolved.chain && resolved.chain.length > 1 && (
             <p className="text-xs mt-1" style={{ color: "#94a3b8" }}>
               Chain: {resolved.chain.map((c) => c.title).join(" → ")}
@@ -228,10 +246,10 @@ export default function RelationshipsPage() {
 
       {/* Filter bar */}
       <div className="glass-card p-3 mb-4 flex gap-2 flex-wrap">
-        {["", "SUPERSEDES", "AMENDS", "CLARIFIES", "CONSOLIDATES"].map((t) => (
+        {["", ...Object.keys(REL_TYPE_COLORS)].map((t) => (
           <button
             key={t || "all"}
-            onClick={() => { setFilterType(t); loadData(t); }}
+            onClick={() => { setFilterType(t); }}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
               filterType === t ? "bg-indigo-500/20 text-indigo-300 border border-indigo-500/30" : "text-gray-400 hover:text-white"
             }`}
@@ -273,11 +291,20 @@ export default function RelationshipsPage() {
                       {r.effective_from
                         ? `effective_from: ${new Date(r.effective_from).toLocaleDateString("en-IN")}`
                         : "effective_from: unspecified"}
-                      {" · "}confidence: {(r.confidence * 100).toFixed(0)}%
+                      {" · "}{r.metadata?.origin === "reviewed" ? "Matched both PDF hashes" :
+                        r.metadata?.origin === "identifier" ? "Identifier match · verify wording" : "Recorded relationship"}
                     </p>
+                    {r.metadata?.scope && <p className="text-xs mt-2 text-amber-200">{r.metadata.scope}</p>}
+                    {r.metadata?.origin === "reviewed" && (
+                      <div className="text-xs mt-2 flex flex-wrap gap-3">
+                        <span>Reviewed catalogue</span>
+                        {r.metadata.references?.filter(url => /^https:\/\/(www\.)?rbi\.org\.in\//i.test(url)).map((url, i) =>
+                          <a key={url} className="underline text-cyan-300" href={url} target="_blank" rel="noopener noreferrer">RBI source {i+1}</a>)}
+                      </div>
+                    )}
                     {r.evidence?.[0] && (
                       <p className="text-xs italic mt-2" style={{ color: "#94a3b8" }}>
-                        &ldquo;{r.evidence[0]}&rdquo;
+                        {r.evidence[0]}
                       </p>
                     )}
                   </div>

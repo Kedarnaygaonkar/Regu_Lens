@@ -30,7 +30,16 @@ interface Metrics {
   latency_ms: number;
 }
 
-function aggregateMetrics(rows: Array<{ metrics: Metrics }>): Metrics {
+type Scores = { metrics: Metrics; count: number; multi: number; versions: number };
+type Summary = { regulens?: Scores; naive_rag?: Scores };
+
+function summarize(rows: Array<{ metrics: Metrics; excluded_metrics?: string[] }>): Scores {
+  const applicable = (key: keyof Metrics) => rows.filter(row => !row.excluded_metrics?.includes(key)).length;
+  return { metrics: aggregateMetrics(rows), count: rows.length,
+    multi: applicable("cross_document_accuracy"), versions: applicable("supersession_accuracy") };
+}
+
+function aggregateMetrics(rows: Array<{ metrics: Metrics; excluded_metrics?: string[] }>): Metrics {
   const n = rows.length;
   const zero: Metrics = {
     recall_at_k: 0,
@@ -44,18 +53,11 @@ function aggregateMetrics(rows: Array<{ metrics: Metrics }>): Metrics {
     latency_ms: 0,
   };
   if (n === 0) return zero;
-  return rows.reduce((acc, r) => {
-    acc.recall_at_k += (r.metrics.recall_at_k || 0) / n;
-    acc.precision_at_k += (r.metrics.precision_at_k || 0) / n;
-    acc.mrr += (r.metrics.mrr || 0) / n;
-    acc.groundedness += (r.metrics.groundedness || 0) / n;
-    acc.answer_correctness += (r.metrics.answer_correctness || 0) / n;
-    acc.citation_accuracy += (r.metrics.citation_accuracy || 0) / n;
-    acc.supersession_accuracy += (r.metrics.supersession_accuracy || 0) / n;
-    acc.cross_document_accuracy += (r.metrics.cross_document_accuracy || 0) / n;
-    acc.latency_ms += (r.metrics.latency_ms || 0) / n;
-    return acc;
-  }, zero);
+  for (const key of Object.keys(zero) as (keyof Metrics)[]) {
+    const applicable = rows.filter(row => !row.excluded_metrics?.includes(key));
+    zero[key] = applicable.reduce((sum, row) => sum + row.metrics[key], 0) / (applicable.length || 1);
+  }
+  return zero;
 }
 
 function MetricBar({ label, value }: { label: string; value: number }) {
@@ -90,8 +92,9 @@ const TYPE_COLORS: Record<string, string> = {
 
 export default function EvaluationPage() {
   const [cases, setCases] = useState<EvalCase[]>([]);
-  const [results, setResults] = useState<{ regulens?: { metrics: Metrics; count: number }; naive_rag?: { metrics: Metrics; count: number } }>({});
+  const [results, setResults] = useState<Summary>({});
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [seeding, setSeeding] = useState(false);
   const [runSystem, setRunSystem] = useState("both");
 
@@ -100,19 +103,19 @@ export default function EvaluationPage() {
       fetchEvaluationResults("regulens"),
       fetchEvaluationResults("naive_rag"),
     ]);
-    const res: { regulens?: { metrics: Metrics; count: number }; naive_rag?: { metrics: Metrics; count: number } } = {};
+    const res: Summary = {};
     if (rl.status === "fulfilled" && rl.value.results?.length > 0) {
-      res.regulens = { metrics: aggregateMetrics(rl.value.results), count: rl.value.results.length };
+      res.regulens = summarize(rl.value.results);
     }
     if (nr.status === "fulfilled" && nr.value.results?.length > 0) {
-      res.naive_rag = { metrics: aggregateMetrics(nr.value.results), count: nr.value.results.length };
+      res.naive_rag = summarize(nr.value.results);
     }
-    setResults(res);
+    return res;
   };
 
   useEffect(() => {
     fetchEvaluationCases().then((d) => setCases(d.cases || [])).catch(() => {});
-    loadResults();
+    void loadResults().then(setResults).catch(() => setError("Could not load prior evaluations."));
   }, []);
 
   const handleSeed = async () => {
@@ -125,9 +128,15 @@ export default function EvaluationPage() {
 
   const handleRun = async () => {
     setLoading(true);
-    await runEvaluation(runSystem);
-    await loadResults();
-    setLoading(false);
+    setError("");
+    try {
+      await runEvaluation(runSystem);
+      setResults(await loadResults());
+    } catch {
+      setError("Evaluation failed. Check the backend logs.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const typeCounts = cases.reduce((acc: Record<string, number>, c) => {
@@ -137,13 +146,14 @@ export default function EvaluationPage() {
 
   return (
     <div className="p-8">
+      {error && <p role="alert" className="text-red-300">{error}</p>}
       <div className="flex items-start justify-between flex-wrap gap-4 mb-8">
         <div>
           <h1 className="text-3xl font-black mb-2">
             <span className="gradient-text">Golden RBI Evaluation</span>
           </h1>
           <p style={{ color: "#94a3b8" }}>
-            Benchmark ReguLens vs Naive RAG across {cases.length} real-RBI Q&amp;A and contradiction cases (Recall@K, Groundedness, Latency).
+            Compare {cases.length} RBI cases. Reference F1 measures wording overlap. Quote fidelity checks the stored passage. Scores exclude inapplicable cases.
           </p>
         </div>
         <div className="flex gap-2">
@@ -190,10 +200,11 @@ export default function EvaluationPage() {
               <MetricBar label="Recall@K" value={results.regulens.metrics.recall_at_k} />
               <MetricBar label="Precision@K" value={results.regulens.metrics.precision_at_k} />
               <MetricBar label="MRR" value={results.regulens.metrics.mrr} />
-              <MetricBar label="Groundedness" value={results.regulens.metrics.groundedness} />
-              <MetricBar label="Answer Correctness" value={results.regulens.metrics.answer_correctness} />
-              <MetricBar label="Citation Accuracy" value={results.regulens.metrics.citation_accuracy} />
-              <MetricBar label="Supersession / Drift Acc." value={results.regulens.metrics.supersession_accuracy} />
+              <MetricBar label="Quote fidelity" value={results.regulens.metrics.groundedness} />
+              <MetricBar label="Reference F1 / abstention" value={results.regulens.metrics.answer_correctness} />
+              <MetricBar label="Verified source coverage" value={results.regulens.metrics.citation_accuracy} />
+              <MetricBar label={"Multi-source coverage (" + results.regulens.multi + " eligible)"} value={results.regulens.metrics.cross_document_accuracy} />
+              <MetricBar label={"Version link coverage (" + results.regulens.versions + " eligible)"} value={results.regulens.metrics.supersession_accuracy} />
               <p className="text-xs mt-2" style={{ color: "#06b6d4" }}>
                 Avg latency: {results.regulens.metrics.latency_ms.toFixed(1)}ms
               </p>
@@ -209,10 +220,11 @@ export default function EvaluationPage() {
               <MetricBar label="Recall@K" value={results.naive_rag.metrics.recall_at_k} />
               <MetricBar label="Precision@K" value={results.naive_rag.metrics.precision_at_k} />
               <MetricBar label="MRR" value={results.naive_rag.metrics.mrr} />
-              <MetricBar label="Groundedness" value={results.naive_rag.metrics.groundedness} />
-              <MetricBar label="Answer Correctness" value={results.naive_rag.metrics.answer_correctness} />
-              <MetricBar label="Citation Accuracy" value={results.naive_rag.metrics.citation_accuracy} />
-              <MetricBar label="Supersession / Drift Acc." value={results.naive_rag.metrics.supersession_accuracy} />
+              <MetricBar label="Quote fidelity" value={results.naive_rag.metrics.groundedness} />
+              <MetricBar label="Reference F1 / abstention" value={results.naive_rag.metrics.answer_correctness} />
+              <MetricBar label="Verified source coverage" value={results.naive_rag.metrics.citation_accuracy} />
+              <MetricBar label={"Multi-source coverage (" + results.naive_rag.multi + " eligible)"} value={results.naive_rag.metrics.cross_document_accuracy} />
+              <MetricBar label={"Version link coverage (" + results.naive_rag.versions + " eligible)"} value={results.naive_rag.metrics.supersession_accuracy} />
               <p className="text-xs mt-2" style={{ color: "#94a3b8" }}>
                 Avg latency: {results.naive_rag.metrics.latency_ms.toFixed(1)}ms
               </p>

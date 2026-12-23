@@ -71,7 +71,11 @@ export default function DetectionPage() {
   };
 
   useEffect(() => {
-    loadReport();
+    let active = true;
+    Promise.all([fetchDriftReport(false), fetchDuplicates()]).then(([rep, dups]) => {
+      if (active) { setReport(rep); setDupCount(dups.total || 0); }
+    }).catch(() => { if (active) setReport(null); });
+    return () => { active = false; };
   }, []);
 
   const handleScanDuplicates = async () => {

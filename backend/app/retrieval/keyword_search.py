@@ -13,6 +13,8 @@ from typing import Any, Dict, List, Optional
 
 from app.database import Collections, get_sync_db, is_mock_db
 
+from app.retrieval.vector_search import _build_filter
+
 logger = logging.getLogger(__name__)
 
 TEXT_INDEX_NAME = "chunks_text_index"
@@ -80,25 +82,17 @@ def keyword_search(
         must_clauses: List[Dict[str, Any]] = [
             {"text": {"query": query, "path": "text", "fuzzy": {"maxEdits": 1}}}
         ]
-        if not include_superseded:
-            must_clauses.append({
-                "in": {
-                    "path": "document_status",
-                    "value": ["CURRENT", "AMENDED", "PARTIALLY_SUPERSEDED", "UNKNOWN"],
-                }
-            })
         pipeline = [
             {"$search": {"index": TEXT_INDEX_NAME, "compound": {"must": must_clauses}}},
             {"$addFields": {"keyword_score": {"$meta": "searchScore"}}},
+            {"$match": _build_filter(filters, include_superseded, chunking_strategy)},
             {"$limit": top_k * 2},
             {"$project": {**_CHUNK_PROJECTION, "keyword_score": 1}},
         ]
         try:
             results = list(chunks_col.aggregate(pipeline))
             if results:
-                results = _apply_post_filters(results, filters, chunking_strategy)
-                if results:
-                    return results[:top_k]
+                return results[:top_k]
         except Exception as e:
             logger.debug(f"Atlas $search unavailable ({e}); using local BM25 fallback")
 
@@ -109,31 +103,6 @@ def keyword_search(
         include_superseded=include_superseded,
         chunking_strategy=chunking_strategy,
     )
-
-
-def _apply_post_filters(
-    results: List[Dict[str, Any]],
-    filters: Optional[Dict[str, Any]],
-    chunking_strategy: Optional[str],
-) -> List[Dict[str, Any]]:
-    out = []
-    for r in results:
-        meta = r.get("metadata") or {}
-        if chunking_strategy and meta.get("chunking_strategy", "structure_aware") != chunking_strategy:
-            continue
-        if filters:
-            if filters.get("document_id") and r.get("document_id") != filters["document_id"]:
-                continue
-            if filters.get("source_type") and (meta.get("source_type") or r.get("source_type")) != str(filters["source_type"]).lower():
-                continue
-            if filters.get("binding_status") and (meta.get("binding_status") or r.get("binding_status")) != str(filters["binding_status"]).lower():
-                continue
-            if filters.get("issuer") and meta.get("issuer") != filters["issuer"]:
-                continue
-            if filters.get("document_type") and meta.get("document_type") != filters["document_type"]:
-                continue
-        out.append(r)
-    return out
 
 
 def _local_bm25_search(
@@ -153,23 +122,7 @@ def _local_bm25_search(
     query_token_set = set(query_tokens)
     query_lower = query.lower().strip()
 
-    filter_doc: Dict[str, Any] = {}
-    if chunking_strategy:
-        filter_doc["metadata.chunking_strategy"] = chunking_strategy
-    if not include_superseded:
-        filter_doc["document_status"] = {"$nin": ["SUPERSEDED", "HISTORICAL"]}
-    if filters:
-        if filters.get("document_id"):
-            filter_doc["document_id"] = filters["document_id"]
-        if filters.get("source_type"):
-            filter_doc["metadata.source_type"] = str(filters["source_type"]).lower()
-        if filters.get("binding_status"):
-            filter_doc["metadata.binding_status"] = str(filters["binding_status"]).lower()
-        if filters.get("issuer"):
-            filter_doc["metadata.issuer"] = filters["issuer"]
-        if filters.get("document_type"):
-            filter_doc["metadata.document_type"] = filters["document_type"]
-
+    filter_doc = _build_filter(filters, include_superseded, chunking_strategy)
     docs = list(chunks_col.find(filter_doc, _CHUNK_PROJECTION))
     if not docs:
         return []

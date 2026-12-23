@@ -119,7 +119,9 @@ def run_drift_check(persist: bool = True) -> Dict[str, Any]:
     Execute guidance vs. binding-rule drift analysis across the indexed corpus.
     """
     db = get_sync_db()
-    docs = list(db[Collections.DOCUMENTS].find({}, {"_id": 0}))
+    from app.detection.supersession_engine import version_snapshot
+    statuses, eligible, _ = version_snapshot()
+    docs = list(db[Collections.DOCUMENTS].find({"document_id": {"$in": list(eligible)}}, {"_id": 0}))
     chunks = list(
         db[Collections.CHUNKS].find(
             {"metadata.chunking_strategy": "structure_aware"},
@@ -138,8 +140,10 @@ def run_drift_check(persist: bool = True) -> Dict[str, Any]:
         or d.get("source_type") in ("master_direction", "circular")
     ]
 
+    # Keep changed documents available for stale-reference warnings, not as current evidence.
+    guidance_docs = [d for d in guidance_docs if d["status"] not in ("SUPERSEDED", "HISTORICAL")]
     guidance_ids = {d["document_id"] for d in guidance_docs}
-    binding_ids = {d["document_id"] for d in binding_docs}
+    binding_ids = {d["document_id"] for d in binding_docs if statuses[d["document_id"]] not in ("SUPERSEDED", "HISTORICAL")}
 
     guidance_chunks = [c for c in chunks if c.get("document_id") in guidance_ids]
     binding_chunks = [c for c in chunks if c.get("document_id") in binding_ids]
@@ -324,6 +328,7 @@ def build_audit_payload() -> Dict[str, Any]:
     eval_results = list(db[Collections.EVALUATION_RESULTS].find({}, {"_id": 0}))
 
     # Aggregate evaluation metrics per system
+    from app.models.evaluation import average_metric
     eval_summary: Dict[str, Dict[str, Any]] = {}
     for sys_name in ("regulens", "naive_rag"):
         sys_rows = [r for r in eval_results if r.get("system_name") == sys_name]
@@ -338,7 +343,7 @@ def build_audit_payload() -> Dict[str, Any]:
         eval_summary[sys_name] = {
             "total_cases": n,
             "metrics": {
-                k: round(sum((r.get("metrics") or {}).get(k, 0.0) for r in sys_rows) / n, 4)
+                k: average_metric(sys_rows, k)
                 for k in keys
             },
         }
@@ -407,7 +412,7 @@ def render_audit_markdown(payload: Dict[str, Any]) -> str:
     if not eval_sum:
         lines.append("_No evaluation results stored yet._")
     else:
-        lines.append("| System | Cases | Recall@K | Precision@K | MRR | Groundedness | Citation Acc. | Latency (ms) |")
+        lines.append("| System | Cases | Recall@K | Precision@K | MRR | Quote fidelity | Verified source coverage | Latency (ms) |")
         lines.append("|---|---:|---:|---:|---:|---:|---:|---:|")
         for sys_name, info in eval_sum.items():
             m = info["metrics"]

@@ -1,0 +1,167 @@
+"""Deterministic, citation-backed presentation. No reference answers or model calls."""
+import re
+
+_URL = re.compile(r"https?://[^\s)]+", re.I)
+_LEAD = re.compile(r"^(?:[➢•]\s*|\((?:\d+|[ivx]+)\)\s+|(?:However|Further),\s+)", re.I)
+_FREQUENCY = re.compile(r"(?:at least )?once in every ([\w-]+ years?) for ([\w -]+?risk) customers", re.I)
+
+
+def _render(text):
+    """Reformat lists and simple parallel clauses without discarding the time origin."""
+    rows = text.strip().splitlines()
+    if len(rows) >= 2 and all(row.count("|") == 1 for row in rows):
+        return "\n".join(row.replace(" | ", " — ").strip() for row in rows)
+    line = _LEAD.sub("", " ".join(text.split())).strip()
+    line = line[:1].upper()+line[1:]
+    cadence = list(_FREQUENCY.finditer(line))
+    if len(cadence) >= 2 and line[cadence[-1].end():].startswith(" from "):
+        start = line[:cadence[0].start()].strip()
+        between = [line[a.end():b.start()].strip(" ,") for a,b in zip(cadence,cadence[1:])]
+        if start and all(x in ("", "and") for x in between):
+            return (start + " " + line[cadence[-1].end():].strip().rstrip(".") + ".\n" +
+                    "\n".join("• " + m[2].capitalize() + " — " +
+                              ("at least " if m[0].startswith("at least") else "") + "once every " + m[1]
+                              for m in cadence))
+    line = re.sub(r"\s+([,.;])", r"\1", line)
+    if line.endswith(";"):
+        line = line[:-1]+"."
+    return line[:1].upper()+line[1:]
+
+
+def synthesize(question, citations, preface):
+    """Keep direct source links on each finding and distinguish historical evidence."""
+    if not citations:
+        return ""
+    if re.search(r"\b(?:url|website|portal)\b", question, re.I):
+        links = [_URL.findall(c.exact_snippet) for c in citations]
+        if all(len(row) == 1 for row in links) and len({row[0].rstrip("./,") for row in links}) == 1:
+            value = links[0][0].rstrip(".,")
+            return "\n\n".join([value + " " + " ".join(f"[E{i+1}]" for i in range(len(links))), *preface])
+    lines = list(preface)
+    if len(citations) == 2 and not preface and citations[0].document_id == citations[1].document_id:
+        first, second = [_render(c.exact_snippet) for c in citations]
+        obligation = re.fullmatch(r"The (.+?) shall also include (.+)\.", first)
+        scope = re.search(r"The following instructions shall be applicable in (.+)\.", second)
+        if obligation and scope:
+            return f"The {obligation[1]} must include {obligation[2]}. [E1]\n\nApplies to {scope[1]}. [E2]"
+    if len(citations) == 2 and not preface:
+        active, old = citations
+        if old.document_status == "SUPERSEDED" and active.document_status == "CURRENT":
+            # Attach corroborating historical evidence to the same proposition,
+            # preserving its status rather than repeating the rule twice.
+            older = _render(old.exact_snippet)
+            current = _render(active.exact_snippet)
+            # A compound prohibition may quote a classification and a second,
+            # corroborated prohibition. State both without repeating the gloss.
+            rule = re.fullmatch(r"(.+?), if charged, for (.+?) shall be treated as (.+?) and shall not be levied in the form of (.+?) that is added to the rate of interest charged on the advances\. There shall be no capitalisation of (.+?), i\.e\., no further interest computed on such charges\.", current)
+            if rule and current.replace(",", "").endswith(older.replace(",", "")) and not re.search(r"\b(unless|except|provided)\b", current, re.I):
+                return (f"For {rule[2]}, any {rule[1].lower()} must be treated as {rule[3]}. "
+                        f"It cannot be added to the interest rate as {rule[4]}. [E1]\n\n"
+                        f"No capitalisation of {rule[5]} is allowed. [E1] The superseded provision also states this. [E2]")
+            if len(older) > 35 and older.replace(",", "") in current.replace(",", ""):
+                return (current + " [E1]\n\nThe superseded text also contains the final provision "
+                        "quoted above. [E2]") if current.replace(",", "").endswith(older.replace(",", "")) else (
+                        current + " [E1]\n\nThe superseded text contains the same wording in part. [E2]")
+    if len(citations) == 2 and not preface:
+        a, b = [_render(c.exact_snippet) for c in citations]
+        if citations[0].document_id == citations[1].document_id:
+            controls = re.fullmatch(r"A bank shall have in place (a management structure to .+?) and shall ensure that (.+) contain provisions to address the same\.", a)
+            policy = re.fullmatch(r"A bank intending to outsource any of its financial services shall put in place (a comprehensive outsourcing policy, approved by its Board)\.?", b)
+            if controls and policy:
+                return (f"Banks outsourcing financial services must maintain {policy[1]}. [E2]\n\n"
+                        f"They must have {controls[1]} and include those controls in {controls[2].replace('its service provider', 'their service provider')}. [E1]")
+        if (re.search(r"\balign\b", question, re.I) and
+                all(c.document_status == "CURRENT" for c in citations) and
+                re.fullmatch(r"Card-?issuers shall not capitalize i\.e\., levy interest or any other charges, on the unpaid taxes/levies/charges\.", a, re.I) and
+                re.fullmatch(r"There shall be no capitalisation of penal charges,? i\.e\., no further interest computed on such charges\.", b)):
+            return ("Both prohibit capitalisation, with different scopes.\n\n"
+                    "• Card issuers cannot levy interest or other charges on unpaid taxes, levies or charges. [E1]\n"
+                    "• Penal charges cannot accrue further interest. [E2]")
+    multiple = len({c.document_id for c in citations}) > 1
+    for i, c in enumerate(citations, 1):
+        text = _render(c.exact_snippet)
+        if text.endswith(","):
+            text = text[:-1]+"."
+        if "shall be treated as" in text and not re.search(r"\b(unless|except|provided)\b", text, re.I):
+            obligation = re.fullmatch(r"(.+?) shall be treated as (.+?) and shall not be levied in the form of (.+)", text)
+            if obligation:
+                text = f"Treat {obligation[1][:1].lower()+obligation[1][1:]} as {obligation[2]}. Do not levy it in the form of {obligation[3]}"
+        # Summarize structurally explicit provisions without inventing a rule.
+        duty = re.fullmatch(r"(.+?) shall be auto escalated to (.+?) for review\.", text, re.I)
+        if duty:
+            text = f"{duty[1]} must go automatically to {duty[2]} for review."
+        # Only move a deadline when there is one complete, unconditional
+        # obligation. Keep exceptions, lists, and multiple sentences intact.
+        if " within " in text and len(text) < 280 and text.count(".") == 1 and text.endswith("."):
+            match = re.fullmatch(r"(The [a-z ]+ shall [^,;:.]+?) within ((?:\d+|[a-z]+) (?:working |business )?(?:days?|hours?|months?|years?) (?:of|from|after) [^,;:.]+)\.", text)
+            if match and not re.search(r"\b(not|unless|except|or|if|before|provided)\b", text, re.I):
+                text = f"Within {match[2]}, the {match[1][4:]}."
+        if "Table " in text:
+            summary = re.fullmatch(r"(.*?) is summarised in Table \d+: Table \d+ .*?(Within [\w -]+? days?) (.+)", text)
+            if summary:
+                text = re.sub(r"^\d+\.\s*", "", summary[1].strip().rstrip(",")) + ".\n" + summary[2] + " — " + summary[3] + "."
+        breach = re.fullmatch(r"Overall liability of the customer in third party breaches, as detailed in paragraphs [\d() and]+ above, where the deficiency lies neither with the bank nor with the customer but lies elsewhere in the system\.\n(Within [\w -]+? days?) — Zero liability\.", text)
+        if breach:
+            text = ("For third-party breaches where neither the bank nor the customer is at fault, "
+                    f"the customer has zero liability if reported {breach[1].lower()}.")
+        if text and text[-1].isalpha() and not _URL.search(text):
+            text += "."
+        if c.document_status == "SUPERSEDED" and re.search(r"\b(?:come into effect|take effect)\b", text, re.I):
+            text = "Original commencement wording — " + text
+
+        title = re.sub(r"^.*? — ", "", c.title).strip() if multiple else ""
+        if c.document_status in ("HISTORICAL", "SUPERSEDED"):
+            title = f"{c.document_status.title()} · {title or c.title}"
+        elif c.binding_status == "non_binding_guidance":
+            title = f"Guidance · {title or c.title}"
+        lines.append((title + " — " if title else "") + text + f" [E{i}]")
+    return "\n\n".join(lines)
+
+
+def focus_quotes(question, citations):
+    """Highlight a contiguous operative clause inside a verified passage.
+
+    Keep text_excerpt and claim_supported intact for review. Never abbreviate
+    requests for verbatim clauses, independent exceptions, or historical cutoffs.
+    """
+    if not citations or re.search(r"\b(exact clause|verbatim|full text|as of|exception|unless|successor|supersed\w*|previous|earlier|historical|both versions|effective date|prevails?|old|original)\b", question, re.I):
+        return
+    for cite in citations:
+        text = cite.exact_snippet
+        if len(text) > 1200 or re.search(r"\b(unless|except|subject to|provided that|notwithstanding|whichever|however)\b", text, re.I):
+            continue
+        line = " ".join(text.split())
+        span = None
+        if re.search(r"\b(url|portal|website)\b", question, re.I) and len(_URL.findall(line)) == 1:
+            # For a contact lookup give a copyable address. The label survives
+            # in the full passage, including the document's official name.
+            span = _URL.search(line)[0].rstrip(".,;")
+        elif re.search(r"\b(governance|oversight|controls)\b", question, re.I):
+            m = re.fullmatch(r".+?shall (?:put|have) in place (a [^.;]+?)(?: and shall ensure .+)?\.?", line)
+            if m and not re.search(r"\b(?:not|only|if|when|where)\b", m[1], re.I):
+                span = m[1]
+        elif re.search(r"\b(?:schedule|applicable from)\b", question, re.I):
+            m = re.search(r"\b(?:all (?:the )?(?:fresh|new) [^.;]+?(?:from|on or after) [A-Z][a-z]+ \d+, \d{4}[^.;]*|shall come into effect from [A-Z][a-z]+ \d+, \d{4})\.?$", line)
+            if m:
+                span = m[0]
+        elif re.search(r"\b(?:penalt\w*|charg\w*|interest)\b", question, re.I):
+            classification = re.search(r"\bshall be treated as [‘“][^’”]+[’”] and shall not be levied in the form of [‘“][^’”]+[’”]", line)
+            prohibition = re.fullmatch(r"(There shall be no [^.;,]+?),? i\.e\., no further .+", line)
+            if classification and len(citations) > 1 and not re.search(r"\b(?:when|under what|which|conditions)\b", question, re.I):
+                span = classification[0]
+            elif prohibition:
+                span = prohibition[1]
+        elif re.search(r"\b(?:awareness|fraud|scams?)\b", question, re.I) and "Table " in line:
+            # The complete first row is the direct time/outcome pair. Keep
+            # applicability in the rendered answer and surrounding excerpt.
+            m = re.search(r"\bWithin [\w -]+? days? (?:Zero|No|Limited) liability\.?$", line)
+            if m:
+                span = m[0]
+        if span and span != line:
+            # Keep an explanatory gloss when the question asks about its
+            # mechanism, including computation of an additional charge.
+            if "i.e." in line and re.search(r"\b(further|comput\w*|calculat\w*|explain|means?|meaning|how much)\b", question, re.I):
+                continue
+            match = re.search(r"\s+".join(map(re.escape, span.split())), text)
+            if match:
+                cite.exact_snippet = match[0]

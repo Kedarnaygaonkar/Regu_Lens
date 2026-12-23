@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from datetime import date
 from fastapi import APIRouter, HTTPException, Query
 
 from app.detection.supersession_engine import (
@@ -37,23 +38,26 @@ def add_relationship(rel: DocumentRelationshipCreate):
         raise HTTPException(status_code=400, detail="source_document_id is required")
     if rel.source_document_id == rel.target_document_id:
         raise HTTPException(status_code=400, detail="source_document_id and target_document_id must differ")
-    created = create_relationship(
-        source_document_id=rel.source_document_id,
-        target_document_id=rel.target_document_id,
-        relationship_type=rel.relationship_type,
-        confidence=rel.confidence,
-        evidence=rel.evidence,
-        affected_sections=rel.affected_sections,
-        effective_date=rel.effective_date,
-        effective_from=rel.effective_from,
-        metadata=rel.metadata,
-    )
+    try:
+        created = create_relationship(
+            source_document_id=rel.source_document_id,
+            target_document_id=rel.target_document_id,
+            relationship_type=rel.relationship_type,
+            confidence=rel.confidence,
+            evidence=rel.evidence,
+            affected_sections=rel.affected_sections,
+            effective_date=rel.effective_date,
+            effective_from=rel.effective_from,
+            metadata=rel.metadata,
+        )
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     return created.model_dump()
 
 
 @router.get("/resolve/{document_id}", summary="Resolve currently operative document along supersession chain")
-def resolve_rule(document_id: str):
-    return resolve_operative_rule(document_id)
+def resolve_rule(document_id: str, as_of: Optional[date] = None):
+    return resolve_operative_rule(document_id, as_of)
 
 
 @router.post("/auto-detect", summary="Auto-detect cross-document references and supersession links")

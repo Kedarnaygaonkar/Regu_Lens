@@ -34,7 +34,7 @@ def search(request: QueryRequest):
         query=request.query,
         query_embedding=query_embedding,
         top_k=request.top_k,
-        filters=request.filters or {},
+        filters={**request.filters, **({"as_of": request.as_of} if request.as_of else {})},
         include_superseded=request.include_superseded,
         use_vector=bool(query_embedding),
         use_keyword=True,

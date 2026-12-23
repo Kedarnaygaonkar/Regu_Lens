@@ -1,0 +1,22 @@
+[
+  {
+    "source_sha256": "7352c4e12185215788d22cbd53390ca86a13527fa74d5349590d8437aa4f01cb",
+    "target_sha256": "f00da6853548b9a68f7ae1b064362b632c80774895b252e91ca04bd9ad5f28df",
+    "relationship_type": "CONSOLIDATES",
+    "effective_from": "2025-11-28",
+    "scope": "Commercial banks only, for loan-account penal charges. Earlier actions are subject to the savings provision. Check separate directions for other institutions.",
+    "source_clauses": [
+      "351",
+      "464",
+      "465"
+    ],
+    "evidence": [
+      "RBI withdrawal annex, Department of Regulation, entry 166, DoR.MCS.REC.28/01.01.001/2023-24. The successor mapping is an inference from paragraphs 351 and 464–465 of the commercial-bank directions."
+    ],
+    "references": [
+      "https://www.rbi.org.in/Scripts/BS_CircularIndexDisplay.aspx?Id=13170",
+      "https://www.rbi.org.in/Scripts/NotificationUserWithdrawnCircular.aspx",
+      "https://rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=13140"
+    ]
+  }
+]

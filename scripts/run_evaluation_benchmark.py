@@ -19,11 +19,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "backend"))
 
-os.environ.setdefault("STORAGE_BACKEND", "mongomock")
+os.environ["STORAGE_BACKEND"] = "mongomock"
 os.environ.setdefault("MONGODB_DATABASE", "ReguLens_Eval")
-os.environ.setdefault("EMBEDDING_PROVIDER", "local")
+os.environ["EMBEDDING_PROVIDER"] = "local"
 os.environ.setdefault("EMBEDDING_DIMENSIONS", "384")
-os.environ.setdefault("LLM_PROVIDER", "local_extractive")
+os.environ["LLM_PROVIDER"] = "local_extractive"
 os.environ.setdefault("NAIVE_CHUNK_SIZE", "500")
 os.environ.setdefault("NAIVE_CHUNK_OVERLAP", "100")
 os.environ.setdefault("CITATION_MIN_SCORE", "0.22")
@@ -31,12 +31,15 @@ os.environ.setdefault("CITATION_MIN_SCORE", "0.22")
 from app.config import get_settings
 from app.database import Collections, get_sync_db, reset_clients, setup_indexes
 from app.detection.duplicate_detector import detect_exact_duplicates, detect_near_duplicates
-from app.detection.supersession_engine import auto_detect_and_link_relationships, create_relationship
+from app.detection.supersession_engine import auto_detect_and_link_relationships
 from app.embeddings import get_configured_embedding_provider
 from app.evaluation.evaluator import load_golden_rbi_cases, run_full_evaluation
 from app.ingestion.pipeline import ingest_pdf
 from app.models.document import DocumentCreate, DocumentStatus, DocumentType
-from app.models.relationship import RelationshipType
+from app.models.evaluation import average_metric
+
+
+from corpus import checked_documents
 
 
 def main():
@@ -44,20 +47,15 @@ def main():
     reset_clients()
     setup_indexes()
 
-    manifest_path = REPO_ROOT / "data" / "rbi_sebi_raw" / "manifest.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    entries = checked_documents()
     emb = get_configured_embedding_provider()
 
     db = get_sync_db()
     ingested_by_id = {}
     t0 = time.perf_counter()
 
-    for entry in manifest["documents"]:
-        if entry["status"] != "downloaded" or not entry.get("local_path"):
-            continue
+    for entry in entries:
         p = Path(entry["local_path"])
-        if not p.exists():
-            continue
         eff_dt = None
         pub_dt = None
         if entry.get("effective_date"):
@@ -85,20 +83,12 @@ def main():
         )
         res = ingest_pdf(str(p), doc_meta, embedding_provider=emb, enable_ocr=True)
         print(f"Ingested {p.name}: method={res.extraction_method}, sections={res.sections_created}, struct_chunks={res.chunks_created}, naive_chunks={res.naive_chunks_created}, elapsed={res.elapsed_seconds}s")
+        if res.errors or not res.chunks_created:
+            raise RuntimeError(f"Ingestion failed for {p}: {res.errors}")
+
         ingested_by_id[entry["id"]] = res.document_id
 
     ingest_total_s = round(time.perf_counter() - t0, 2)
-
-    # Link known consolidation relationship if both real PDFs are present
-    if "rbi_md_business_conduct" in ingested_by_id and "rbi_circ_penal_charges_2023" in ingested_by_id:
-        create_relationship(
-            source_document_id=ingested_by_id["rbi_md_business_conduct"],
-            target_document_id=ingested_by_id["rbi_circ_penal_charges_2023"],
-            relationship_type=RelationshipType.CONSOLIDATES,
-            confidence=0.95,
-            effective_from=datetime(2025, 11, 28),
-            evidence=["2025 Master Direction – Responsible Business Conduct consolidates penal charges & KFS rules."],
-        )
 
     auto_rel = auto_detect_and_link_relationships()
     exact_groups = 0
@@ -120,20 +110,21 @@ def main():
         case_types = {c["case_id"]: c["question_type"] for c in cases}
         for r in summary.results:
             qt = case_types.get(r.case_id, "OTHER")
-            by_type.setdefault(qt, []).append(r.metrics.model_dump())
+            by_type.setdefault(qt, []).append(r.model_dump())
         per_cat[sys_name] = {
             qt: {
                 "count": len(rows),
-                "recall_at_k": round(sum(x["recall_at_k"] for x in rows) / len(rows), 4),
-                "precision_at_k": round(sum(x["precision_at_k"] for x in rows) / len(rows), 4),
-                "citation_accuracy": round(sum(x["citation_accuracy"] for x in rows) / len(rows), 4),
-                "groundedness": round(sum(x["groundedness"] for x in rows) / len(rows), 4),
+                "recall_at_k": average_metric(rows, "recall_at_k"),
+                "precision_at_k": average_metric(rows, "precision_at_k"),
+                "citation_accuracy": average_metric(rows, "citation_accuracy"),
+                "groundedness": average_metric(rows, "groundedness"),
             }
             for qt, rows in sorted(by_type.items())
         }
 
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "scoring_version": "2",
         "corpus_docs": len(ingested_by_id),
         "sections": db[Collections.SECTIONS].count_documents({}),
         "structure_aware_chunks": db[Collections.CHUNKS].count_documents({"metadata.chunking_strategy": "structure_aware"}),
@@ -141,6 +132,7 @@ def main():
         "ingest_total_seconds": ingest_total_s,
         "exact_duplicate_groups": exact_groups,
         "near_duplicate_groups": near_groups,
+        "reviewed_links": auto_rel["reviewed_links"],
         "auto_links_processed": auto_rel["links_processed"],
         "evaluation_cases": len(cases),
         "summary": {
@@ -163,11 +155,13 @@ def main():
         f"- **Real Corpus**: {report['corpus_docs']} documents, {report['sections']} sections, {report['structure_aware_chunks']} structure-aware chunks, {report['naive_chunks_500_100']} baseline naive chunks (500 tok / 100 overlap)",
         f"- **Ingestion Time**: {report['ingest_total_seconds']}s",
         f"- **Duplicate Groups**: {exact_groups} exact, {near_groups} near-duplicate (SimHash + RapidFuzz)",
-        f"- **Auto-Detected Relationship Links**: {auto_rel['links_processed']}",
+        f"- **New relationship links**: {auto_rel['links_processed']} ({auto_rel['reviewed_links']} from the reviewed catalogue)",
         "",
-        "## Overall Metrics (k=10, 15 real-corpus cases)",
+        "The detector uses reviewed hash pairs and identifier matches. Both systems use verified extracts. Reference F1 is lexical similarity, not human accuracy. Retrieval and citation means exclude abstention cases. Link and multi-source metrics use applicable cases only. A zero for a category with no applicable cases is a placeholder.",
         "",
-        "| System | Recall@10 | Precision@10 | MRR | Groundedness | Answer Corr. | Citation Acc. | Supersession Acc. | Cross-Doc Acc. | Avg Latency (ms) |",
+        f"## Overall Metrics (k=10, {len(cases)} cases)",
+        "",
+        "| System | Recall@10 | Precision@10 | MRR | Quote fidelity | Reference F1 / abstention | Verified source coverage | Version link coverage | Multi-source coverage | Avg Latency (ms) |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for name in ("naive_rag", "regulens"):
@@ -177,7 +171,7 @@ def main():
             f"{m['groundedness']:.2%} | {m['answer_correctness']:.2%} | {m['citation_accuracy']:.2%} | "
             f"{m['supersession_accuracy']:.2%} | {m['cross_document_accuracy']:.2%} | {m['latency_ms']:.1f} |"
         )
-    md.extend(["", "## Per-Category Breakdown (ReguLens)", "", "| Category | Cases | Recall@10 | Precision@10 | Groundedness | Citation Acc. |", "|---|---:|---:|---:|---:|---:|"])
+    md.extend(["", "## Per-Category Breakdown (ReguLens)", "", "| Category | Cases | Recall@10 | Precision@10 | Quote fidelity | Verified source coverage |", "|---|---:|---:|---:|---:|---:|"])
     for qt, stats in per_cat["regulens"].items():
         md.append(
             f"| {qt} | {stats['count']} | {stats['recall_at_k']:.2%} | {stats['precision_at_k']:.2%} | "

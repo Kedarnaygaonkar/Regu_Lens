@@ -12,5 +12,5 @@ def health_check():
         "status": "healthy" if db_ok else "degraded",
         "database": "connected" if db_ok else "unreachable",
         "service": "ReguLens API",
-        "version": "1.0.0",
+        "version": "1.1.0",
     }

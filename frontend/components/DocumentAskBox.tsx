@@ -51,7 +51,7 @@ export function DocumentAskBox({ documentId, title }: { documentId: string; titl
     <div className="glass-card p-6 mb-6">
       <h2 className="text-lg font-bold text-white mb-1">Ask This Document (Citation-Locked)</h2>
       <p className="text-xs mb-4" style={{ color: "#64748b" }}>
-        Queries are locked strictly to passages inside <strong>{title}</strong>. Unsupported questions abstain.
+        Searches only <strong>{title}</strong>, including older versions. Check its status before relying on the excerpt.
       </p>
 
       <div className="flex gap-3">
@@ -83,7 +83,7 @@ export function DocumentAskBox({ documentId, title }: { documentId: string; titl
               {response.abstained ? "ABSTAINED" : response.status}
             </span>
             <span style={{ color: "#94a3b8" }}>
-              Confidence: {Math.round((response.confidence || 0) * 100)}% · {response.latency_ms.toFixed(0)}ms
+              Evidence match: {Math.round((response.confidence || 0) * 100)}% · {response.latency_ms.toFixed(0)}ms
             </span>
           </div>
 

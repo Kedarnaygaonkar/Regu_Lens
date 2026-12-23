@@ -1,10 +1,20 @@
 // API client for ReguLens backend
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const publicUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+const API_BASE = typeof window === "undefined" ? process.env.INTERNAL_API_URL || publicUrl : publicUrl;
+
+async function readResponse(response: Response) {
+  const data = await response.json();
+  if (!response.ok) {
+    const detail = typeof data?.detail === "string" ? data.detail : response.statusText;
+    throw new Error(detail || "ReguLens API request failed");
+  }
+  return data;
+}
 
 export async function fetchHealth() {
   const res = await fetch(`${API_BASE}/health`, { cache: "no-store" });
-  return res.json();
+  return readResponse(res);
 }
 
 export async function fetchDocuments(params?: {
@@ -23,30 +33,30 @@ export async function fetchDocuments(params?: {
   if (params?.skip !== undefined) url.searchParams.set("skip", String(params.skip));
   if (params?.limit !== undefined) url.searchParams.set("limit", String(params.limit));
   const res = await fetch(url.toString(), { cache: "no-store" });
-  return res.json();
+  return readResponse(res);
 }
 
 export async function fetchDocument(id: string) {
   const res = await fetch(`${API_BASE}/documents/${id}`, { cache: "no-store" });
   if (!res.ok) return null;
-  return res.json();
+  return readResponse(res);
 }
 
 export async function fetchDocumentSections(id: string) {
   const res = await fetch(`${API_BASE}/documents/${id}/sections`, { cache: "no-store" });
-  return res.json();
+  return readResponse(res);
 }
 
 export async function fetchDocumentRelationships(id: string) {
   const res = await fetch(`${API_BASE}/documents/${id}/relationships`, { cache: "no-store" });
-  return res.json();
+  return readResponse(res);
 }
 
 export async function fetchAllRelationships(relationshipType?: string) {
   const url = new URL(`${API_BASE}/relationships`);
   if (relationshipType) url.searchParams.set("relationship_type", relationshipType);
   const res = await fetch(url.toString(), { cache: "no-store" });
-  return res.json();
+  return readResponse(res);
 }
 
 export async function createRelationship(payload: {
@@ -67,53 +77,55 @@ export async function createRelationship(payload: {
     const err = await res.json().catch(() => ({ detail: "Failed to create relationship" }));
     throw new Error(err.detail || "Failed to create relationship");
   }
-  return res.json();
+  return readResponse(res);
 }
 
 export async function deleteRelationship(relationshipId: string) {
   const res = await fetch(`${API_BASE}/relationships/${relationshipId}`, { method: "DELETE" });
-  return res.json();
+  return readResponse(res);
 }
 
-export async function resolveOperativeRule(documentId: string) {
-  const res = await fetch(`${API_BASE}/relationships/resolve/${documentId}`, { cache: "no-store" });
-  return res.json();
+export async function resolveOperativeRule(documentId: string, asOf?: string) {
+  const res = await fetch(`${API_BASE}/relationships/resolve/${documentId}${asOf ? "?as_of=" + asOf : ""}`, { cache: "no-store" });
+  return readResponse(res);
 }
 
 export async function autoDetectRelationships() {
   const res = await fetch(`${API_BASE}/relationships/auto-detect`, { method: "POST" });
-  return res.json();
+  return readResponse(res);
 }
 
-export async function search(query: string, topK = 10, includeSuperseded = false, sourceType?: string) {
+export async function search(query: string, topK = 10, includeSuperseded = false, sourceType?: string, asOf?: string) {
   const filters: Record<string, string> = {};
   if (sourceType) filters.source_type = sourceType;
   const res = await fetch(`${API_BASE}/search`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ query, top_k: topK, include_superseded: includeSuperseded, filters }),
+    body: JSON.stringify({ query, top_k: topK, include_superseded: includeSuperseded, as_of: asOf || undefined, filters }),
   });
-  return res.json();
+  return readResponse(res);
 }
 
 export async function ask(
   question: string,
   topK = 10,
   includeSuperseded = false,
-  documentId?: string
+  documentId?: string,
+  asOf?: string
 ) {
   const res = await fetch(`${API_BASE}/ask`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       question,
+      as_of: asOf || undefined,
       top_k: topK,
       include_superseded: includeSuperseded,
       use_cross_document_reasoning: !documentId,
       ...(documentId ? { document_id: documentId } : {}),
     }),
   });
-  return res.json();
+  return readResponse(res);
 }
 
 export async function uploadDocument(formData: FormData) {
@@ -126,17 +138,17 @@ export async function uploadDocument(formData: FormData) {
 
 export async function fetchDriftReport(persist = false) {
   const res = await fetch(`${API_BASE}/detection/drift?persist=${persist}`, { cache: "no-store" });
-  return res.json();
+  return readResponse(res);
 }
 
 export async function fetchDuplicates() {
   const res = await fetch(`${API_BASE}/detection/duplicates`, { cache: "no-store" });
-  return res.json();
+  return readResponse(res);
 }
 
 export async function runDuplicateDetection() {
   const res = await fetch(`${API_BASE}/detection/duplicates/run`, { method: "POST" });
-  return res.json();
+  return readResponse(res);
 }
 
 export function getAuditExportUrl(format: "markdown" | "json") {
@@ -145,14 +157,14 @@ export function getAuditExportUrl(format: "markdown" | "json") {
 
 export async function fetchEvaluationCases() {
   const res = await fetch(`${API_BASE}/evaluation/cases`, { cache: "no-store" });
-  return res.json();
+  return readResponse(res);
 }
 
 export async function fetchEvaluationResults(systemName?: string) {
   const url = new URL(`${API_BASE}/evaluation/results`);
   if (systemName) url.searchParams.set("system_name", systemName);
   const res = await fetch(url.toString(), { cache: "no-store" });
-  return res.json();
+  return readResponse(res);
 }
 
 export async function runEvaluation(system: string) {
@@ -161,12 +173,12 @@ export async function runEvaluation(system: string) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ system }),
   });
-  return res.json();
+  return readResponse(res);
 }
 
 export async function seedEvaluationCases() {
   const res = await fetch(`${API_BASE}/evaluation/cases/seed`, { method: "POST" });
-  return res.json();
+  return readResponse(res);
 }
 
 export function getEvaluationExportUrl(format: "markdown" | "json") {

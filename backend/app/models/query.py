@@ -1,17 +1,19 @@
 """Pydantic models for queries and RAG answers."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, date
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import field_validator, BaseModel, Field
 
 
 class AnswerStatus(str, Enum):
     CURRENT = "CURRENT"
     HISTORICAL = "HISTORICAL"
     CONFLICTING = "CONFLICTING"
+    GUIDANCE = "GUIDANCE"
+    REVIEW_REQUIRED = "REVIEW_REQUIRED"
     INSUFFICIENT_EVIDENCE = "INSUFFICIENT_EVIDENCE"
 
 
@@ -36,6 +38,7 @@ class Citation(BaseModel):
 
 
 class SupersessionNote(BaseModel):
+    references: List[str] = Field(default_factory=list)
     description: str
     source_document_id: Optional[str] = None
     target_document_id: Optional[str] = None
@@ -60,9 +63,25 @@ class EvidenceGraph(BaseModel):
     edges: List[Dict[str, Any]] = Field(default_factory=list)
 
 
-class QueryRequest(BaseModel):
-    query: str
+class RetrievalRequest(BaseModel):
+    as_of: Optional[date] = None
     filters: Dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("filters")
+    @classmethod
+    def valid_filters(cls, filters):
+        for k, value in filters.items():
+            if k.startswith("_") or not isinstance(value, (int, str)):
+                raise ValueError("Expected named scalar search filters")
+            if k in ("as_of", "from_date", "to_date"):
+                date.fromisoformat(str(value))
+            if k == "year":
+                date(int(value), 12, 31)
+        return filters
+
+
+class QueryRequest(RetrievalRequest):
+    query: str
     top_k: int = Field(default=10, ge=1, le=50)
     use_hybrid: bool = True
     include_superseded: bool = False
@@ -75,9 +94,8 @@ class SearchResponse(BaseModel):
     latency_ms: float
 
 
-class AskRequest(BaseModel):
+class AskRequest(RetrievalRequest):
     question: str
-    filters: Dict[str, Any] = Field(default_factory=dict)
     document_id: Optional[str] = None  # Scope RAG to a single document (used on /documents/[id])
     top_k: int = Field(default=10, ge=1, le=50)
     include_superseded: bool = False
