@@ -2,6 +2,8 @@
 
 ReguLens retrieves passages from a local library of financial documents. It tracks versions, groups similar text and flags possible mismatches between guidance and binding sources. A reviewer must check the original page and the dates. A text match cannot establish legal applicability.
 
+See the [release report, architecture, benchmark and demo](docs/RELEASE.md) and [security limits](SECURITY.md). Older documents and exports describe earlier builds.
+
 ## This laptop
 
 Double-click `Start-ReguLens.cmd` in the project folder. It checks for the project's own running services, starts missing ones and opens http://127.0.0.1:3000. The API documentation is at http://127.0.0.1:8000/docs. The launcher uses local feature hashing, extractive answers, and MongoDB on 127.0.0.1 port 27187. The portable MongoDB, Tesseract, database, uploads, process IDs and logs live in the ignored `.runtime` directory. Keep that folder to preserve the library. The launcher expects the local Python environment and production build prepared on this machine. No automatic startup task is installed.

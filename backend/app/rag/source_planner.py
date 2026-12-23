@@ -77,7 +77,7 @@ def _parts(question, names):
     parts, start = [], 0
     for (_, left), (right, _) in zip(spans, spans[1:]):
         gap = text[left:right]
-        for pattern in (r";|,\s+and\b|\b(?:against|versus|while|vs\.?|align with|whereas|compared to)(?=\s)",
+        for pattern in (r"[.!?]\s+(?=(?:in|under|according to)\s+)|;|,\s+and\b|\b(?:against|versus|while|vs\.?|align with|whereas|compared to)(?=\s)",
                         r"\b(?:with|and)\s+(?:(?:the|under|in|according to)\s+)*$",
                         r"\b(?:with|and)\b"):
             choices = list(re.finditer(pattern, gap))

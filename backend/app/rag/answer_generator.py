@@ -426,7 +426,7 @@ def _local_extractive_answer(
 
 
 _TIME_QUESTION = re.compile(
-    r"\b(when|time|date|start|day[sz]?|years?|hours?|months?|period|deadline|frequency|often|interval|how long|timeline|duration|effective|periodicity|tenure|retention|how old|age limit|fixed term|delay|how soon)\b", re.I)
+    r"\b(when|time|date|start|day[sz]?|years?|hours?|months?|period|deadline|frequency|often|interval|how long|timeline|duration|effective|periodicity|tenure|retention|how old|age limit|fixed term|delay|how soon|how quickly|how fast)\b", re.I)
 _PERIOD = re.compile(
     r"\b(?:[0-9]+|one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|sixty|ninety)"
     r"\s+(?:(?:working|business|calendar|banking)\s+)?(?:day|week|month|year|hour)s?\b", re.I)
@@ -454,7 +454,7 @@ def _has_date(part):
 
 
 def _duration(question):
-    return bool(re.search(r"\b(time|deadline|days?|period|how long|interval|hours?|frequency|tenure|retention|duration|age limit|fixed term|delay|how soon)\b", question, re.I))
+    return bool(re.search(r"\b(time|deadline|days?|period|how long|interval|hours?|frequency|tenure|retention|duration|age limit|fixed term|delay|how soon|how quickly|how fast)\b", question, re.I))
 
 
 def _tokens(text):
@@ -606,6 +606,9 @@ def _focused_extracts(question, ranked, threshold, notes):
                 if part.count("(") > part.count(")") and clean[url.end():url.end()+1] == ")":
                     part += ")"
                 segments.append(part)
+        # An initial filing and a later amendment can have different clocks.
+        # Prefer a nearby deadline for the action in the source-specific clause.
+        filing = timed and re.search(r"\b(upload|submit|file|register|report)(?:ing|ed|s)?\b", clause, re.I)
         role = not timed and role_query
         if role:
             for item in original:
@@ -687,6 +690,10 @@ def _focused_extracts(question, ranked, threshold, notes):
                     merit += 6
             if hits:
                 temporal = _time_bonus(duration, part)
+                if filing and len(hits) >= 2 and _has_period(part):
+                    action = re.search(r"\b" + filing[1] + r"(?:ing|ed|s)?\b[^.;]{0,65}\bwithin\b", part, re.I)
+                    if action:
+                        merit += 5
                 # A generic time unit or record reference alone cannot justify
                 # a strong deadline boost for a detailed multi-term request.
                 merit += temporal if len(hits) >= 2 or len(wanted) < 3 else temporal * .25
