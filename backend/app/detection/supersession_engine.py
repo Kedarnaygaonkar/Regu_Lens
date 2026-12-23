@@ -20,6 +20,42 @@ from app.utils.text_utils import detect_circular_references, detect_supersession
 
 logger = logging.getLogger(__name__)
 
+
+def _clean_comparison_excerpt(txt: str, limit: int = 320) -> str:
+    """Remove layout noise without dropping short OCR fragments that may be word parts."""
+    cleaned = (txt or "").replace("\ufffd", " [unreadable] ")
+    cleaned = re.sub(r"\[PAGE\s+\d+\]", " ", cleaned)
+    cleaned = re.sub(r"[~_|\\^`°•■◆●▪;=*<>]+", " ", cleaned)
+    cleaned = re.sub(r"\b\d{1,2}(?=[a-z]{3,})", "", cleaned)
+
+    words = []
+    for word in cleaned.split():
+        token = word.strip(".,!?()[]{}\"'’‘:-")
+        if not token:
+            continue
+        if len(token) <= 4 and re.search(r"[a-z][A-Z]", token) and token.upper() not in {
+            "KYC", "RBI", "OVD", "ATM", "OTP", "PAN", "PIN", "UID",
+        }:
+            continue
+        words.append(word)
+
+    cleaned = re.sub(r"\s+", " ", " ".join(words)).strip(" ,;:-")
+    sentences = [
+        sentence.strip()
+        for sentence in re.split(r"(?<=[.!?])\s+(?=[A-Z])", cleaned)
+        if len(sentence.strip()) >= 25
+    ]
+    readable_sentences = [
+        sentence
+        for sentence in sentences
+        if sentence[0].isupper() and sum(char.isalpha() for char in sentence) / max(len(sentence), 1) > 0.65
+    ]
+    excerpt = " ".join(readable_sentences) if readable_sentences else cleaned
+    if len(excerpt) <= limit:
+        return excerpt
+    return excerpt[:limit].rsplit(" ", 1)[0] + "…"
+
+
 RELATIONSHIP_PATTERNS = {
     RelationshipType.SUPERSEDES: [
         re.compile(r"supersed(?:es|ed|ing)\s+(?:the\s+)?(?:provisions?\s+of\s+)?", re.IGNORECASE),
@@ -462,4 +498,161 @@ def auto_detect_and_link_relationships() -> Dict[str, Any]:
             created.append(rel.model_dump())
 
     return {"documents_scanned": len(docs), "links_processed": len(created), "links": created}
+
+
+def compare_documents(source_id: str, target_id: str) -> Dict[str, Any]:
+    """
+    Build a side-by-side comparison between a newer source document and an older target document:
+    metadata diff, added/removed section headings, and matched clause pairs with numeric/rule changes.
+    """
+    db = get_sync_db()
+    docs_col = db[Collections.DOCUMENTS]
+    secs_col = db[Collections.SECTIONS]
+    chunks_col = db[Collections.CHUNKS]
+
+    src_doc = docs_col.find_one({"document_id": source_id}, {"_id": 0}) or {"document_id": source_id, "title": source_id}
+    tgt_doc = docs_col.find_one({"document_id": target_id}, {"_id": 0}) or {"document_id": target_id, "title": target_id}
+
+    src_secs = list(secs_col.find({"document_id": source_id}, {"_id": 0}).sort("page_start", 1))
+    tgt_secs = list(secs_col.find({"document_id": target_id}, {"_id": 0}).sort("page_start", 1))
+
+    src_chunks = list(chunks_col.find({"document_id": source_id, "metadata.chunking_strategy": "structure_aware"}, {"_id": 0, "embedding": 0}).limit(80))
+    tgt_chunks = list(chunks_col.find({"document_id": target_id, "metadata.chunking_strategy": "structure_aware"}, {"_id": 0, "embedding": 0}).limit(80))
+
+    def _norm_title(s: Dict[str, Any]) -> str:
+        return re.sub(r"[^a-z0-9 ]+", " ", (s.get("section_title") or "").lower()).strip()
+
+    src_by_title = {_norm_title(s): s for s in src_secs if _norm_title(s)}
+    tgt_by_title = {_norm_title(s): s for s in tgt_secs if _norm_title(s)}
+
+    num_re = re.compile(r"\b\d+(?:\.\d+)?\s*(?:%|percent|working\s+days?|days?|years?|months?|₹|rs\.?|lakh|crore)\b", re.IGNORECASE)
+    stop = {"the", "and", "for", "with", "that", "this", "from", "shall", "will", "bank", "banks", "under", "section"}
+
+    def _tokens(txt: str) -> set[str]:
+        return {w for w in re.findall(r"[a-z]{4,}", txt.lower()) if w not in stop}
+
+    clause_diffs: List[Dict[str, Any]] = []
+    seen_pairs = set()
+
+    # 1. Match by identical/similar section titles first
+    for title_key, s_sec in src_by_title.items():
+        if title_key in tgt_by_title:
+            t_sec = tgt_by_title[title_key]
+            s_txt = (s_sec.get("text") or "").strip()
+            t_txt = (t_sec.get("text") or "").strip()
+            if s_txt[:200] == t_txt[:200]:
+                continue
+            s_nums = sorted({m.group(0).lower() for m in num_re.finditer(s_txt)})
+            t_nums = sorted({m.group(0).lower() for m in num_re.finditer(t_txt)})
+            clause_diffs.append({
+                "topic": s_sec.get("section_title") or f"Section {s_sec.get('section_number')}",
+                "match_type": "SECTION_HEADING",
+                "old_page": t_sec.get("page_start"),
+                "new_page": s_sec.get("page_start"),
+                "old_excerpt": _clean_comparison_excerpt(t_txt),
+                "new_excerpt": _clean_comparison_excerpt(s_txt),
+                "old_figures": t_nums[:6],
+                "new_figures": s_nums[:6],
+            })
+            seen_pairs.add((s_sec.get("section_id"), t_sec.get("section_id")))
+
+    # 2. Match top overlapping chunks when section titles differ (e.g. leaflet vs MD)
+    if len(clause_diffs) < 4:
+        candidates = []
+        for sc in src_chunks[:30]:
+            st = _tokens(sc.get("text") or "")
+            if len(st) < 5:
+                continue
+            for tc in tgt_chunks[:30]:
+                tt = _tokens(tc.get("text") or "")
+                if len(tt) < 5:
+                    continue
+                jaccard = len(st & tt) / max(len(st | tt), 1)
+                if jaccard >= 0.14:
+                    candidates.append((jaccard, sc, tc))
+        candidates.sort(key=lambda x: x[0], reverse=True)
+        used_s, used_t = set(), set()
+        for jaccard, sc, tc in candidates:
+            if sc["chunk_id"] in used_s or tc["chunk_id"] in used_t:
+                continue
+            if (sc.get("text") or "")[:180] == (tc.get("text") or "")[:180]:
+                continue
+            used_s.add(sc["chunk_id"])
+            used_t.add(tc["chunk_id"])
+            s_txt = (sc.get("text") or "").strip()
+            t_txt = (tc.get("text") or "").strip()
+            clause_diffs.append({
+                "topic": sc.get("section_title") or tc.get("section_title") or f"Shared Topic ({int(jaccard*100)}% overlap)",
+                "match_type": "CONTENT_OVERLAP",
+                "old_page": tc.get("page_number") or tc.get("page_start"),
+                "new_page": sc.get("page_number") or sc.get("page_start"),
+                "old_excerpt": _clean_comparison_excerpt(t_txt),
+                "new_excerpt": _clean_comparison_excerpt(s_txt),
+                "old_figures": sorted({m.group(0).lower() for m in num_re.finditer(t_txt)})[:6],
+                "new_figures": sorted({m.group(0).lower() for m in num_re.finditer(s_txt)})[:6],
+            })
+            if len(clause_diffs) >= 6:
+                break
+
+    def _clean_heading(h: Optional[str]) -> str:
+        t = re.sub(r"\.{3,}.*$", "", (h or "")).strip()
+        return t[:90]
+
+    added_headings = [
+        {"section_number": s.get("section_number"), "section_title": _clean_heading(s.get("section_title")), "page": s.get("page_start")}
+        for k, s in src_by_title.items() if k not in tgt_by_title and _clean_heading(s.get("section_title"))
+    ][:6]
+    removed_headings = [
+        {"section_number": s.get("section_number"), "section_title": _clean_heading(s.get("section_title")), "page": s.get("page_start")}
+        for k, s in tgt_by_title.items() if k not in src_by_title and _clean_heading(s.get("section_title"))
+    ][:6]
+
+    src_bind = src_doc.get("binding_status") or "unknown"
+    tgt_bind = tgt_doc.get("binding_status") or "unknown"
+    authority_labels = {
+        "binding": "binding rules",
+        "guidance": "non-binding guidance",
+    }
+    src_authority = authority_labels.get(src_bind.lower(), "authority not specified")
+    tgt_authority = authority_labels.get(tgt_bind.lower(), "authority not specified")
+
+    def _count_label(count: int, singular: str) -> str:
+        return f"{count} {singular if count == 1 else singular + 's'}"
+
+    summary_points = [
+        f"Document authority: The newer document is classified as {src_authority}; the older document is classified as {tgt_authority}.",
+        f"Document length: The newer document has {_count_label(len(src_secs), 'section')}; the older document has {_count_label(len(tgt_secs), 'section')}.",
+        (
+            f"Shared content: Found {_count_label(len(clause_diffs), 'topic')} with similar text in both documents."
+            if clause_diffs
+            else "Shared content: No similar text was found. The documents may cover different topics."
+        ),
+    ]
+
+    return {
+        "summary_points": summary_points,
+        "source_document": {
+            "document_id": source_id,
+            "title": src_doc.get("doc_title") or src_doc.get("title", source_id),
+            "status": src_doc.get("status", "UNKNOWN"),
+            "binding_status": src_doc.get("binding_status"),
+            "extraction_method": (src_doc.get("metadata") or {}).get("extraction_method"),
+            "effective_date": src_doc.get("effective_date"),
+            "section_count": len(src_secs),
+            "chunk_count": len(src_chunks),
+        },
+        "target_document": {
+            "document_id": target_id,
+            "title": tgt_doc.get("doc_title") or tgt_doc.get("title", target_id),
+            "status": tgt_doc.get("status", "UNKNOWN"),
+            "binding_status": tgt_doc.get("binding_status"),
+            "extraction_method": (tgt_doc.get("metadata") or {}).get("extraction_method"),
+            "effective_date": tgt_doc.get("effective_date"),
+            "section_count": len(tgt_secs),
+            "chunk_count": len(tgt_chunks),
+        },
+        "clause_diffs": clause_diffs,
+        "added_headings": added_headings,
+        "removed_headings": removed_headings,
+    }
 

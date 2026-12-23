@@ -68,10 +68,10 @@ export default async function Dashboard() {
           </span>
         </div>
         <h1 className="text-4xl font-black mb-2">
-          <span className="gradient-text">Regulatory Intelligence</span>
+          <span className="gradient-text">ReguLens Dashboard</span>
         </h1>
         <p className="text-lg" style={{ color: "#94a3b8" }}>
-          Version-aware RAG for RBI circulars, SEBI regulations, and Master Directions.
+          Find rules, compare document versions, and get answers with links to their sources.
         </p>
       </div>
 
@@ -79,8 +79,8 @@ export default async function Dashboard() {
       <div className="grid grid-cols-4 gap-4 mb-10">
         <StatCard label="Total Documents" value={docs.total} icon="◫" color="#6366f1" />
         <StatCard label="Current" value={statusCounts.CURRENT || 0} icon="●" color="#10b981" />
-        <StatCard label="Superseded" value={statusCounts.SUPERSEDED || 0} icon="✕" color="#ef4444" />
-        <StatCard label="DB Status" value={healthOk ? "Connected" : "Error"} icon="◉" color={healthOk ? "#10b981" : "#ef4444"} />
+        <StatCard label="Older / Replaced" value={statusCounts.SUPERSEDED || 0} icon="✕" color="#ef4444" />
+        <StatCard label="Database" value={healthOk ? "Connected" : "Error"} icon="◉" color={healthOk ? "#10b981" : "#ef4444"} />
       </div>
 
       {/* Recent Documents */}
@@ -123,9 +123,9 @@ export default async function Dashboard() {
       {/* Quick Actions */}
       <div className="grid grid-cols-3 gap-4">
         {[
-          { href: "/upload", icon: "⬆", title: "Upload Document", desc: "Ingest a new regulatory PDF" },
-          { href: "/ask", icon: "◈", title: "Ask AI", desc: "Query with supersession awareness" },
-          { href: "/search", icon: "◎", title: "Hybrid Search", desc: "Vector + keyword retrieval" },
+          { href: "/upload", icon: "⬆", title: "Upload Document", desc: "Add a regulation, circular, brochure, or poster" },
+          { href: "/ask", icon: "◈", title: "Ask a Question", desc: "Get an answer with links to its sources" },
+          { href: "/search", icon: "◎", title: "Search Documents", desc: "Find matching words and topics" },
         ].map((action) => (
           <a
             key={action.href}

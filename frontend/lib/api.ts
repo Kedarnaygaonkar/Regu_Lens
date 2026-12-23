@@ -85,6 +85,14 @@ export async function autoDetectRelationships() {
   return res.json();
 }
 
+export async function compareDocuments(sourceId: string, targetId: string) {
+  const url = new URL(`${API_BASE}/relationships/compare`);
+  url.searchParams.set("source_id", sourceId);
+  url.searchParams.set("target_id", targetId);
+  const res = await fetch(url.toString(), { cache: "no-store" });
+  return res.json();
+}
+
 export async function search(query: string, topK = 10, includeSuperseded = false, sourceType?: string) {
   const filters: Record<string, string> = {};
   if (sourceType) filters.source_type = sourceType;

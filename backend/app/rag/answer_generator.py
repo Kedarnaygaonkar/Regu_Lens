@@ -324,17 +324,22 @@ def _local_extractive_answer(
         }
 
     # Prefer binding instruments when scoring closely
-    selected = ranked_chunks[:4]
+    selected = ranked_chunks[:6]
     answer_lines: List[str] = []
     citations: List[Dict[str, Any]] = []
+    seen_snippets = set()
     has_superseded = False
     has_binding = False
     has_guidance = False
 
-    for idx, (score, chunk) in enumerate(selected, 1):
-        if score < max(min_score * 0.6, 0.05) and idx > 1:
+    for score, chunk in selected:
+        if score < max(min_score * 0.6, 0.05) and answer_lines:
             continue
         snippet = _extract_best_snippet(chunk.get("text", ""), q_tokens)
+        snippet_key = re.sub(r"\s+", " ", snippet).strip().casefold()
+        if not snippet_key or snippet_key in seen_snippets:
+            continue
+
         doc_title = chunk.get("doc_title") or chunk.get("document_title") or "Unknown document"
         page = chunk.get("page_start") or chunk.get("page_number")
         section = chunk.get("section_heading") or chunk.get("section_number") or ""
@@ -351,12 +356,9 @@ def _local_extractive_answer(
 
         tag = "BINDING" if binding == "binding" else ("NON-BINDING GUIDANCE" if binding == "non_binding_guidance" else doc_status)
         loc = f"p.{page}" if page else "p.?"
-        if section:
-            loc = f"{section}, {loc}"
-
-        answer_lines.append(
-            f"[E{idx}] ({tag} · {doc_title}, {loc}): \"{snippet}\""
-        )
+        seen_snippets.add(snippet_key)
+        reference = f"[E{len(citations) + 1}]"
+        answer_lines.append(f'- "{snippet}" {reference}')
         citations.append({
             "chunk_id": chunk.get("chunk_id"),
             "document_id": chunk.get("document_id", ""),
@@ -375,6 +377,8 @@ def _local_extractive_answer(
             "text_excerpt": snippet,
             "confidence": round(score, 3),
         })
+        if len(answer_lines) == 3:
+            break
 
     if has_binding and has_guidance:
         status = "CONFLICTING"
@@ -383,11 +387,15 @@ def _local_extractive_answer(
     else:
         status = "CURRENT"
 
-    intro = "Based on the indexed RBI corpus (citation-locked excerpts):"
+    intro = "Relevant excerpts from the retrieved source documents:"
+    if has_binding:
+        intro = "Relevant excerpts from binding RBI provisions:"
+    elif has_guidance:
+        intro = "Relevant excerpts from non-binding RBI guidance:"
     if has_binding and has_guidance:
         intro = (
-            "Both binding RBI instruments and non-binding financial literacy guidance matched your question. "
-            "Where they differ, the binding Master Direction / circular prevails:"
+            "Both binding RBI provisions and non-binding guidance matched your question. "
+            "Binding provisions are legally authoritative; relevant excerpts:"
         )
 
     return {

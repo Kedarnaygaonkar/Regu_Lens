@@ -140,18 +140,18 @@ export default function EvaluationPage() {
       <div className="flex items-start justify-between flex-wrap gap-4 mb-8">
         <div>
           <h1 className="text-3xl font-black mb-2">
-            <span className="gradient-text">Golden RBI Evaluation</span>
+            <span className="gradient-text">Test Answer Quality</span>
           </h1>
           <p style={{ color: "#94a3b8" }}>
-            Benchmark ReguLens vs Naive RAG across {cases.length} real-RBI Q&amp;A and contradiction cases (Recall@K, Groundedness, Latency).
+            Compare ReguLens with a basic search system using {cases.length} sample questions. The scores show how well each system finds sources and answers questions.
           </p>
         </div>
         <div className="flex gap-2">
           <a href={getEvaluationExportUrl("markdown")} className="btn-secondary" target="_blank" rel="noreferrer">
-            Export (MD)
+            Download Results (Markdown)
           </a>
           <a href={getEvaluationExportUrl("json")} className="btn-secondary" target="_blank" rel="noreferrer">
-            Export (JSON)
+            Download Results (JSON)
           </a>
         </div>
       </div>
@@ -159,22 +159,22 @@ export default function EvaluationPage() {
       {/* Actions */}
       <div className="glass-card p-5 flex items-center gap-4 mb-6 flex-wrap">
         <button className="btn-secondary" onClick={handleSeed} disabled={seeding}>
-          {seeding ? "Seeding…" : "Seed Golden RBI Cases"}
+          {seeding ? "Adding questions…" : "Load Sample Questions"}
         </button>
         <select
           className="search-input px-4 py-2 text-sm"
           value={runSystem}
           onChange={(e) => setRunSystem(e.target.value)}
         >
-          <option value="both">Both Systems</option>
+          <option value="both">Compare Both Systems</option>
           <option value="regulens">ReguLens Only</option>
-          <option value="naive_rag">Naive RAG Only</option>
+          <option value="naive_rag">Basic Search Only</option>
         </select>
         <button className="btn-primary" onClick={handleRun} disabled={loading}>
-          {loading ? "Running…" : "Run Evaluation"}
+          {loading ? "Testing…" : "Run Tests"}
         </button>
         <p className="text-xs ml-auto" style={{ color: "#64748b" }}>
-          {cases.length} cases loaded
+          {cases.length} questions ready
         </p>
       </div>
 
@@ -187,15 +187,15 @@ export default function EvaluationPage() {
                 <span className="w-3 h-3 rounded-full" style={{ background: "#6366f1" }} />
                 ReguLens ({results.regulens.count} cases)
               </h2>
-              <MetricBar label="Recall@K" value={results.regulens.metrics.recall_at_k} />
-              <MetricBar label="Precision@K" value={results.regulens.metrics.precision_at_k} />
-              <MetricBar label="MRR" value={results.regulens.metrics.mrr} />
-              <MetricBar label="Groundedness" value={results.regulens.metrics.groundedness} />
-              <MetricBar label="Answer Correctness" value={results.regulens.metrics.answer_correctness} />
-              <MetricBar label="Citation Accuracy" value={results.regulens.metrics.citation_accuracy} />
-              <MetricBar label="Supersession / Drift Acc." value={results.regulens.metrics.supersession_accuracy} />
+              <MetricBar label="Relevant sources found" value={results.regulens.metrics.recall_at_k} />
+              <MetricBar label="Search result relevance" value={results.regulens.metrics.precision_at_k} />
+              <MetricBar label="Best source appears near the top" value={results.regulens.metrics.mrr} />
+              <MetricBar label="Answer supported by sources" value={results.regulens.metrics.groundedness} />
+              <MetricBar label="Answer correctness" value={results.regulens.metrics.answer_correctness} />
+              <MetricBar label="Source link accuracy" value={results.regulens.metrics.citation_accuracy} />
+              <MetricBar label="Document update handling" value={results.regulens.metrics.supersession_accuracy} />
               <p className="text-xs mt-2" style={{ color: "#06b6d4" }}>
-                Avg latency: {results.regulens.metrics.latency_ms.toFixed(1)}ms
+                Average response time: {results.regulens.metrics.latency_ms.toFixed(1)} ms
               </p>
             </div>
           ) : <div className="glass-card p-6 text-center"><p style={{ color: "#64748b" }}>Run ReguLens evaluation</p></div>}
@@ -204,22 +204,22 @@ export default function EvaluationPage() {
             <div className="glass-card p-6">
               <h2 className="font-bold text-white mb-4 flex items-center gap-2">
                 <span className="w-3 h-3 rounded-full" style={{ background: "#64748b" }} />
-                Naive RAG Baseline ({results.naive_rag.count} cases)
+                Basic Search ({results.naive_rag.count} questions)
               </h2>
-              <MetricBar label="Recall@K" value={results.naive_rag.metrics.recall_at_k} />
-              <MetricBar label="Precision@K" value={results.naive_rag.metrics.precision_at_k} />
-              <MetricBar label="MRR" value={results.naive_rag.metrics.mrr} />
-              <MetricBar label="Groundedness" value={results.naive_rag.metrics.groundedness} />
-              <MetricBar label="Answer Correctness" value={results.naive_rag.metrics.answer_correctness} />
-              <MetricBar label="Citation Accuracy" value={results.naive_rag.metrics.citation_accuracy} />
-              <MetricBar label="Supersession / Drift Acc." value={results.naive_rag.metrics.supersession_accuracy} />
+              <MetricBar label="Relevant sources found" value={results.naive_rag.metrics.recall_at_k} />
+              <MetricBar label="Search result relevance" value={results.naive_rag.metrics.precision_at_k} />
+              <MetricBar label="Best source appears near the top" value={results.naive_rag.metrics.mrr} />
+              <MetricBar label="Answer supported by sources" value={results.naive_rag.metrics.groundedness} />
+              <MetricBar label="Answer correctness" value={results.naive_rag.metrics.answer_correctness} />
+              <MetricBar label="Source link accuracy" value={results.naive_rag.metrics.citation_accuracy} />
+              <MetricBar label="Document update handling" value={results.naive_rag.metrics.supersession_accuracy} />
               <p className="text-xs mt-2" style={{ color: "#94a3b8" }}>
-                Avg latency: {results.naive_rag.metrics.latency_ms.toFixed(1)}ms
+                Average response time: {results.naive_rag.metrics.latency_ms.toFixed(1)} ms
               </p>
             </div>
           ) : (
             <div className="glass-card p-6 text-center" style={{ opacity: 0.6 }}>
-              <p style={{ color: "#64748b" }}>Run naive_rag evaluation to compare</p>
+              <p style={{ color: "#64748b" }}>Run the basic search test to compare</p>
             </div>
           )}
         </div>
@@ -227,7 +227,7 @@ export default function EvaluationPage() {
 
       {/* Case breakdown */}
       <div className="glass-card p-6 mb-6">
-        <h2 className="font-bold text-white mb-4">Cases by Question Type</h2>
+        <h2 className="font-bold text-white mb-4">Questions by Topic</h2>
         <div className="flex flex-wrap gap-2">
           {Object.entries(typeCounts).map(([type, count]) => (
             <div
@@ -247,7 +247,7 @@ export default function EvaluationPage() {
 
       {/* Case list */}
       <div className="glass-card p-6">
-        <h2 className="font-bold text-white mb-4">Golden Evaluation Cases ({cases.length})</h2>
+        <h2 className="font-bold text-white mb-4">Test Questions ({cases.length})</h2>
         <div className="space-y-2">
           {cases.map((c) => (
             <div
@@ -269,7 +269,7 @@ export default function EvaluationPage() {
               </div>
               <p className="text-sm text-white">{c.question}</p>
               <p className="text-xs mt-1 italic" style={{ color: "#64748b" }}>
-                Expected: {c.expected_answer}
+                Expected answer: {c.expected_answer}
               </p>
             </div>
           ))}

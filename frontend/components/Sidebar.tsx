@@ -10,8 +10,8 @@ const navItems = [
   { href: "/search", label: "Search", icon: "◎" },
   { href: "/ask", label: "Ask AI", icon: "◈" },
   { href: "/relationships", label: "Relationships", icon: "◇" },
-  { href: "/detection", label: "Drift & Audit", icon: "△" },
-  { href: "/evaluation", label: "Evaluation", icon: "◉" },
+  { href: "/detection", label: "Check Rules", icon: "△" },
+  { href: "/evaluation", label: "Test Answers", icon: "◉" },
 ];
 
 export function Sidebar() {
@@ -68,7 +68,7 @@ export function Sidebar() {
             ReguLens v1.1
           </p>
           <p className="text-xs" style={{ color: "#64748b" }}>
-            RBI Corpus · Citation-Locked
+            RBI Documents · Source Linked
           </p>
         </div>
       </div>

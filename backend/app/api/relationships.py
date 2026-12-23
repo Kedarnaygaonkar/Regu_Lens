@@ -14,6 +14,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from app.detection.supersession_engine import (
     auto_detect_and_link_relationships,
+    compare_documents,
     create_relationship,
     delete_relationship,
     get_all_relationships,
@@ -49,6 +50,14 @@ def add_relationship(rel: DocumentRelationshipCreate):
         metadata=rel.metadata,
     )
     return created.model_dump()
+
+
+@router.get("/compare", summary="Compare newer source document vs older target document side by side")
+def compare_relationship_docs(
+    source_id: str = Query(..., description="Newer source document_id"),
+    target_id: str = Query(..., description="Older target document_id"),
+):
+    return compare_documents(source_id=source_id, target_id=target_id)
 
 
 @router.get("/resolve/{document_id}", summary="Resolve currently operative document along supersession chain")

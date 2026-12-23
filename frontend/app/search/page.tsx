@@ -21,7 +21,8 @@ interface ChunkResult {
 }
 
 function StatusBadge({ status }: { status: string }) {
-  return <span className={`badge status-${status.toLowerCase()}`}>{status}</span>;
+  const label = status.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return <span className={`badge status-${status.toLowerCase()}`}>{label}</span>;
 }
 
 export default function SearchPage() {
@@ -59,10 +60,10 @@ export default function SearchPage() {
     <div className="p-8">
       <div className="mb-8">
         <h1 className="text-3xl font-black mb-2">
-          <span className="gradient-text">Hybrid Search</span>
+          <span className="gradient-text">Search Documents</span>
         </h1>
         <p style={{ color: "#94a3b8" }}>
-          Vector + BM25 keyword retrieval (RRF) across RBI Master Directions, circulars, brochures, and posters.
+          Find matching words and related topics in RBI and SEBI documents.
         </p>
       </div>
 
@@ -71,7 +72,7 @@ export default function SearchPage() {
           className="search-input flex-1 min-w-[260px] px-5 py-3.5 text-base"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search regulatory text…"
+          placeholder="Enter a word, topic, or question…"
           onKeyDown={(e) => e.key === "Enter" && handleSearch()}
         />
         <select
@@ -79,11 +80,11 @@ export default function SearchPage() {
           value={sourceType}
           onChange={(e) => setSourceType(e.target.value)}
         >
-          <option value="">All source types</option>
-          <option value="master_direction">master_direction</option>
-          <option value="circular">circular</option>
-          <option value="brochure">brochure</option>
-          <option value="poster">poster</option>
+          <option value="">All document types</option>
+          <option value="master_direction">Master directions</option>
+          <option value="circular">Circulars</option>
+          <option value="brochure">Brochures</option>
+          <option value="poster">Posters</option>
         </select>
         <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: "#94a3b8" }}>
           <input
@@ -92,7 +93,7 @@ export default function SearchPage() {
             onChange={(e) => setIncludeSuperseded(e.target.checked)}
             className="accent-indigo-500"
           />
-          Include superseded
+          Include older versions
         </label>
         <button className="btn-primary px-8" onClick={() => handleSearch()} disabled={loading}>
           {loading ? "Searching…" : "Search"}
@@ -102,7 +103,7 @@ export default function SearchPage() {
       {!searched && (
         <div className="mb-8">
           <p className="text-xs uppercase tracking-widest mb-3" style={{ color: "#64748b" }}>
-            Example RBI searches
+            Try a sample search
           </p>
           <div className="flex flex-wrap gap-2">
             {EXAMPLE_QUERIES.map((q) => (
@@ -117,7 +118,7 @@ export default function SearchPage() {
       {searched && !loading && (
         <div>
           <p className="text-sm mb-4" style={{ color: "#64748b" }}>
-            {results.length} results in {latency.toFixed(0)}ms
+            Found {results.length} matches · {latency.toFixed(0)} ms
           </p>
 
           {results.length === 0 ? (
@@ -139,12 +140,12 @@ export default function SearchPage() {
                         <StatusBadge status={result.document_status} />
                         {result.binding_status && (
                           <span className="badge" style={{ color: result.binding_status === "binding" ? "#06b6d4" : "#f59e0b", borderColor: "rgba(148,163,184,0.3)" }}>
-                            {result.binding_status === "binding" ? "BINDING" : "GUIDANCE"}
+                            {result.binding_status === "binding" ? "Binding rule" : "Non-binding guidance"}
                           </span>
                         )}
                       </div>
                       <p className="text-xs mt-1" style={{ color: "#64748b" }}>
-                        {result.source_type || "document"}
+                        {(result.source_type || "document").replace(/_/g, " ")}
                         {(result.section_heading || result.section_number) ? ` · ${result.section_heading || `§${result.section_number}`}` : ""}
                         {result.page_start ? ` · p.${result.page_start}` : ""}
                       </p>
@@ -153,7 +154,7 @@ export default function SearchPage() {
                       <p className="font-bold" style={{ color: "#6366f1" }}>
                         {((result.hybrid_score || result.vector_score || 0) * 100).toFixed(1)}
                       </p>
-                      <p>#{idx + 1}</p>
+                      <p>Score · result {idx + 1}</p>
                     </div>
                   </div>
                   <p className="text-sm leading-relaxed" style={{ color: "#cbd5e1" }}>
