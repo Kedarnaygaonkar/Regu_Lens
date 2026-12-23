@@ -125,7 +125,7 @@ def hybrid_retrieve(
     include_superseded: bool = False,
     use_vector: bool = True,
     use_keyword: bool = True,
-    *, snapshot=None, index_provider=None, catalog=None,
+    *, snapshot=None, index_provider=None, catalog=None, answer_only=False,
 ) -> List[Dict[str, Any]]:
     """Apply the same set of eligible documents before ranking in either search."""
     from app.detection.supersession_engine import version_snapshot
@@ -181,7 +181,16 @@ def hybrid_retrieve(
     # Fusion writes top-level scores only. Detach nested metadata once for
     # the finalists instead of copying all candidates in both ranked lists.
     finalists = deduped[:top_k]
-    if local is not None:
+    if local is not None and answer_only:
+        # Fusion already owns the top-level dictionaries. The answer path uses
+        # scalar metadata only and never exposes the index's provenance arrays.
+        for row in finalists:
+            row.pop("provenance_refs", None)
+            meta = row.get("metadata") or {}
+            row["metadata"] = {key: meta[key] for key in (
+                "page_number", "section_heading", "source_type", "issuer", "source_url", "binding_status"
+            ) if key in meta}
+    elif local is not None:
         finalists = [_copy_value(row) for row in finalists]
     enriched = _enrich_with_document_info(finalists, catalog)
     for item in enriched:

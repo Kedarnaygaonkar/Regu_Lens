@@ -614,3 +614,41 @@ def test_named_direction_is_a_mention_only(client):
     assert mention["target_document_id"] == "dest"
     assert mention["mention"]["page"] == 2
     assert client.get("/relationships").json()["relationships"] == []
+
+
+def test_followup_scoped_and_verbatim():
+    from types import SimpleNamespace
+    from app.rag.facets import additional_evidence
+    from app.retrieval.local_index import LocalIndex
+    source = SimpleNamespace(document_id="guide", binding_status="non_binding_guidance",
+                             document_status="CURRENT", text_excerpt="Beware of KYC messages.")
+    words = "Never click on links sent through SMS / emails or reply to promotional SMS / emails."
+    rows = [dict(chunk_id=str(i), document_id=doc, text=text, chunk_type=kind)
+            for i, (doc, text, kind) in enumerate([
+                ("other", "Never share OTP with anyone.", "content"),
+                ("guide", "Never share OTP with anyone.", "reference"),
+                ("guide", words, "content")])]
+    index = LocalIndex(rows)
+    matches = list(additional_evidence("Compare KYC scam warnings", [source], lambda: index, {}))
+    assert len(matches) == 1
+    row, quote = matches[0]
+    assert row["document_id"] == "guide" and quote == words
+    assert not list(additional_evidence("How long is the deadline?", [source], lambda: index, {}))
+    assert not list(additional_evidence("Compare KYC scam warnings", [source], lambda: None, {}))
+
+
+def test_shared_service_highlight_keeps_full_quotes():
+    from types import SimpleNamespace
+    from app.rag.synthesis import focus_quotes, synthesize
+    url = "https://claims.example.org"
+    def make():
+        return [SimpleNamespace(exact_snippet=s, text_excerpt=s) for s in
+                ("Claims Management System portal (" + url + ")", "Claims " + url)]
+    items = make()
+    assert "Claims Management System portal" in synthesize("Portal URL?", items, [])
+    focus_quotes("Portal URL?", items)
+    assert [c.exact_snippet for c in items] == ["Claims Management System portal", url]
+    assert all(url in c.text_excerpt for c in items)
+    items = make()
+    focus_quotes("Show both portal URLs", items)
+    assert all(url in c.exact_snippet for c in items)

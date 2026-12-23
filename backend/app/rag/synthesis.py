@@ -28,6 +28,44 @@ def _render(text):
     return line[:1].upper()+line[1:]
 
 
+_SERVICE = re.compile(r"\b[A-Z][a-z]+(?: [A-Z][a-z]+){1,4} portal\b")
+
+
+def _shared_service(citations):
+    """Name the destination when multiple publications point to the same URL."""
+    if len(citations) < 2:
+        return None
+    labels = set()
+    addresses = set()
+    for c in citations:
+        text = " ".join(c.exact_snippet.split())
+        urls = _URL.findall(text)
+        if len(urls) != 1:
+            return None
+        addresses.add(urls[0].rstrip("./,"))
+        labels.update(_SERVICE.findall(text.split(urls[0])[0]))
+    return next(iter(labels)) if len(labels) == len(addresses) == 1 else None
+
+
+def _short_duty(text):
+    """Compress complete positive duties only. Do not paraphrase exceptions."""
+    if re.search(r"\b(?:unless|except|provided|subject to|only if|notwithstanding)\b", text, re.I):
+        return text
+    accountability = re.fullmatch(
+        r"The outsourcing of any activity by a bank does not diminish its obligations, and those of its "
+        r"(.+?), who have the ultimate responsibility for the outsourced activity\.", text)
+    if accountability:
+        return (f"The bank retains its obligations. Its {accountability[1]} retain ultimate "
+                "responsibility for the outsourced activity.")
+    diligence = re.fullmatch(
+        r"A bank shall perform appropriate due diligence while (.+?) an outsourcing arrangement, "
+        r"to assess the capability of the service provider to comply with obligations in the outsourcing agreement on an ongoing basis\.", text)
+    if diligence:
+        return (f"When {diligence[1]} an outsourcing arrangement, the bank must conduct due diligence "
+                "on the provider’s ability to meet its continuing obligations.")
+    return text
+
+
 def synthesize(question, citations, preface):
     """Keep direct source links on each finding and distinguish historical evidence."""
     if not citations:
@@ -36,8 +74,41 @@ def synthesize(question, citations, preface):
         links = [_URL.findall(c.exact_snippet) for c in citations]
         if all(len(row) == 1 for row in links) and len({row[0].rstrip("./,") for row in links}) == 1:
             value = links[0][0].rstrip(".,")
+            service = _shared_service(citations)
+            if service:
+                value = service + " — " + value
             return "\n\n".join([value + " " + " ".join(f"[E{i+1}]" for i in range(len(links))), *preface])
     lines = list(preface)
+    if not preface and len(citations) > 2 and len({c.document_id for c in citations}) == 1:
+        # Reuse the policy + monitoring synthesis and attach the extra duties.
+        if "outsourcing policy" in citations[1].exact_snippet.lower():
+            first = synthesize(question, citations[:2], [])
+            return "\n\n".join([first, *(_short_duty(_render(c.exact_snippet))+f" [E{i}]"
+                                        for i,c in enumerate(citations[2:],3))])
+    if re.search(r"\b(?:scams?|warnings?)\b", question, re.I) and len(citations) > 2:
+        groups = {}
+        for i, c in enumerate(citations, 1):
+            text = _render(c.exact_snippet)
+            if c.binding_status == "binding":
+                video = re.fullmatch(
+                    r"The quality of the live video in the (.+?) shall be adequate to allow identification of the customer beyond doubt\. "
+                    r"\([ivx]+\) The application shall have components with (.+?) technology with high degree of accuracy, "
+                    r"even though the ultimate responsibility of any customer identification rests with the bank\.", text)
+                if video:
+                    text = (f"{video[1]} requires clear live video to identify the customer beyond doubt, "
+                            f"with highly accurate {video[2]}. The bank remains responsible for identification.")
+            elif c.binding_status == "non_binding_guidance":
+                # Condense lists of lures without making general precautions
+                # appear specific to the verification process.
+                lure = re.fullmatch(r"Never respond to messages offering / promising (.+?) to receive prize money from (.+?) etc\.", text)
+                if lure:
+                    text = f"Never respond to prize-money messages promising {lure[1]}."
+                if text.startswith("Never share OTP / PIN / personal details, etc., in any form with anyone"):
+                    text = text.replace(" / ", ", ").replace(", etc., in any form", "")
+            role = {"binding": "Binding rule", "non_binding_guidance": "Guidance"}.get(c.binding_status, "Source")
+            heading = role + " · " + c.title
+            groups.setdefault(heading, []).append("• " + text + f" [E{i}]")
+        return "\n\n".join(lines + [title + "\n" + "\n".join(items) for title, items in groups.items()])
     if len(citations) == 2 and not preface and citations[0].document_id == citations[1].document_id:
         first, second = [_render(c.exact_snippet) for c in citations]
         obligation = re.fullmatch(r"The (.+?) shall also include (.+)\.", first)
@@ -89,7 +160,11 @@ def synthesize(question, citations, preface):
         # Summarize structurally explicit provisions without inventing a rule.
         duty = re.fullmatch(r"(.+?) shall be auto escalated to (.+?) for review\.", text, re.I)
         if duty:
-            text = f"{duty[1]} must go automatically to {duty[2]} for review."
+            text = f"{duty[1]} must be automatically escalated to {duty[2]} for review."
+            review = re.fullmatch(r"All complaints that are (.+?) by the bank’s internal grievance redress mechanism", duty[1])
+            if review and duty[2] == "the office of the IO" and "Internal Ombudsman" in c.title:
+                text = (f"Complaints {review[1]} by the bank’s internal grievance process "
+                        "must be automatically escalated to the Internal Ombudsman’s office for review.")
         # Only move a deadline when there is one complete, unconditional
         # obligation. Keep exceptions, lists, and multiple sentences intact.
         if " within " in text and len(text) < 280 and text.count(".") == 1 and text.endswith("."):
@@ -139,6 +214,7 @@ def focus_quotes(question, citations):
     """
     if not citations or re.search(r"\b(exact clause|verbatim|full text|as of|exception|unless|successor|supersed\w*|previous|earlier|historical|both versions|effective date|prevails?|old|original)\b", question, re.I):
         return
+    service = _shared_service(citations) if re.search(r"\b(url|portal|website)\b", question, re.I) else None
     for cite in citations:
         text = cite.exact_snippet
         if len(text) > 1200 or re.search(r"\b(unless|except|subject to|provided that|notwithstanding|whichever|however)\b", text, re.I):
@@ -150,10 +226,11 @@ def focus_quotes(question, citations):
             # in the full passage, including the document's official name.
             span = _URL.search(line)[0].rstrip(".,;")
             # A corroborating link can also establish the service name.
-            if len(citations) > 1:
-                service = re.search(r"\b[A-Z][a-z]+(?: [A-Z][a-z]+){1,4} portal\b", line)
-                if service:
-                    span = line[service.start():].rstrip(".,;")
+            if service and service in line and not re.search(r"\b(?:each|both|every)\b", question, re.I):
+                # One source labels the service, another highlights the address.
+                # Both full citations still contain the corroborated address.
+                span = service
+                service = None
         elif re.search(r"\b(?:outlook|prospects|forecast)\b", question, re.I):
             # Keep the forecast and policy stance together. The full supporting
             # sentence, including monitoring commentary, remains in the answer.
@@ -189,12 +266,24 @@ def focus_quotes(question, citations):
                 span = action[1]
             elif control:
                 video = re.search(r"\blive video in the V-CIP\b", line, re.I)
-                span = line[video.start():control.end()] if video and video.start()<control.start() else control[0]
+                span = control[1] if video else control[0]
+        if not span and re.search(r"\b(?:scams?|warnings?)\b", question, re.I):
+            link = re.search(r"\b(?:never|do not) click (?:on )?links sent through SMS / emails(?= or reply)", line, re.I)
+            if link:
+                span = link[0]
         if not span and re.search(r"\b(?:schedule|disclosure)\b", question, re.I):
             # Highlight the named components of an inclusion duty.
             duty = re.fullmatch(r"The \S+ shall (?:also )?include a computation sheet of (.+? schedule) of the loan over the loan tenor\.", line)
             if duty:
                 span = duty[1]
+        if span and re.search(r"\b(?:schedule|disclosure)\b", question, re.I):
+            scope = re.fullmatch(r"(.+? loans sanctioned on or after [A-Z][a-z]+ \d+, \d{4}), including fresh loans to existing customers, by a bank\.", span)
+            if scope and not re.search(r"\b(?:existing|fresh|customers)\b", question, re.I):
+                span = scope[1]
+        if not span and re.search(r"\b(?:governance|oversight|controls)\b", question, re.I):
+            duty = re.search(r"\b(?:ultimate responsibility for [^.;]+|(?:appropriate )?due diligence while [^,.;]+)", line, re.I)
+            if duty:
+                span = duty[0]
         if span and span != line:
             # Keep an explanatory gloss when the question asks about its
             # mechanism, including computation of an additional charge.

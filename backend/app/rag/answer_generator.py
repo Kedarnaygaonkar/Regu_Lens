@@ -36,6 +36,7 @@ from app.models.query import (
 )
 from app.retrieval.local_index import current_index
 from app.retrieval.hybrid_retriever import document_catalog
+from app.rag.facets import additional_evidence
 from app.rag.authority import authority_examples
 from app.rag.synthesis import synthesize, focus_quotes
 from app.rag.source_planner import source_plan, diversify, VERSION, COMPARE, topics, ambiguous_source
@@ -1034,7 +1035,7 @@ class AnswerGenerator:
                 ))
             else:
                 results = hybrid_retrieve(
-                    snapshot=snapshot, index_provider=index_provider, catalog=catalog, query=subq.query, query_embedding=query_embedding,
+                    answer_only=True, snapshot=snapshot, index_provider=index_provider, catalog=catalog, query=subq.query, query_embedding=query_embedding,
                     top_k=max(request.top_k, 28 if subq.requires_supersession_check else 18) if subq.purpose == "source" else request.top_k, filters=merged_filters,
                     include_superseded=request.include_superseded and "year" not in subq.filters,
                 )
@@ -1237,6 +1238,24 @@ class AnswerGenerator:
             if not self.baseline:
                 if cutoff:
                     lines.insert(0, f"As of {cutoff}")
+                if (gen_mode == "local_extractive" and not examples and not base_filters
+                        and not historic and not VERSION.search(request.question)
+                        and not any(c.get("as_of") for c in cited_chunks)
+                        and re.search(r"\b(scams?|warnings?|governance|oversight|controls)\b", request.question, re.I)):
+                    # Enrich only after the primary evidence has passed the ordinary
+                    # relevance, scope and abstention gates.
+                    for row, quote in additional_evidence(request.question, tuple(citations), index_provider, catalog):
+                        extra = _lock_citations([dict(chunk_id=row["chunk_id"], document_id=row["document_id"],
+                                                      exact_snippet=quote)], [row], request.question)
+                        if not extra or extra[0].confidence < min_score:
+                            continue
+                        if len(citations) >= 10:
+                            break
+                        citations.extend(extra)
+                        if not any(c["chunk_id"] == row["chunk_id"] for c in ordered_chunks[:10]):
+                            ranked_chunks[:] = [(s, c) for s, c in ranked_chunks if c["chunk_id"] != row["chunk_id"]]
+                            ranked_chunks.insert(len(citations) - 1, (extra[0].confidence, row))
+                            ordered_chunks = [c for _, c in ranked_chunks]
                 parsed = {"answer": synthesize(request.question, citations, lines)}
                 if gen_mode == "local_extractive" and not cutoff and not examples and VERSION.search(request.question):
                     from app.rag.synthesis import focus_commencement
