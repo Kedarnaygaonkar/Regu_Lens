@@ -66,6 +66,28 @@ def _short_duty(text):
     return text
 
 
+_CONTEXT = "The guidance provides context. Check the binding passage for applicable requirements."
+
+
+def authority_summary(citations, ambiguous):
+    """Explain relative authority without presenting example clauses as a conflict."""
+    groups = {}
+    for i, c in enumerate(citations, 1):
+        role = "binding" if c.binding_status == "binding" else "non-binding"
+        kind = (c.source_type or "document").replace("_", " ")
+        groups.setdefault((role, kind), []).append(f"[E{i}]")
+    sources = []
+    for (role, kind), refs in sorted(groups.items()):
+        label = kind.title() if kind == "master direction" else kind
+        if len(refs) > 1:
+            label = label[:-1] + "ies" if label.endswith("policy") else label + "s"
+        sources.append(f"{role} {label} {' '.join(refs)}")
+    answer = "Where both apply, the binding requirement governs over non-binding guidance.\nExamples only — " + " · ".join(sources)
+    if ambiguous:
+        answer += "\nMultiple documents match. Specify the title and activity."
+    return answer
+
+
 def synthesize(question, citations, preface):
     """Keep direct source links on each finding and distinguish historical evidence."""
     if not citations:
@@ -76,7 +98,12 @@ def synthesize(question, citations, preface):
             value = links[0][0].rstrip(".,")
             service = _shared_service(citations)
             if service:
-                value = service + " — " + value
+                issuers = {getattr(c, "issuer", None) for c in citations}
+                issuer = "RBI " if issuers == {"Reserve Bank of India"} else ""
+                value = issuer + service + " — " + value
+                # A corroborated contact lookup makes no claim about precedence.
+                if list(preface) == [_CONTEXT]:
+                    preface = []
             return "\n\n".join([value + " " + " ".join(f"[E{i+1}]" for i in range(len(links))), *preface])
     lines = list(preface)
     if len(citations) > 2 and re.search(r"\bfraud awareness\b", question, re.I):
@@ -117,6 +144,8 @@ def synthesize(question, citations, preface):
                                         for i,c in enumerate(citations[2:],3))])
     if re.search(r"\b(?:scams?|warnings?)\b", question, re.I) and len(citations) > 2:
         groups = {}
+        if lines == [_CONTEXT] and {c.binding_status for c in citations} == {"binding", "non_binding_guidance"}:
+            lines = []
         for i, c in enumerate(citations, 1):
             text = _render(c.exact_snippet)
             if c.binding_status == "binding":
@@ -125,18 +154,24 @@ def synthesize(question, citations, preface):
                     r"\([ivx]+\) The application shall have components with (.+?) technology with high degree of accuracy, "
                     r"even though the ultimate responsibility of any customer identification rests with the bank\.", text)
                 if video:
-                    text = (f"{video[1]} requires clear live video to identify the customer beyond doubt, "
-                            f"with highly accurate {video[2]}. The bank remains responsible for identification.")
+                    text = (f"The bank must identify the customer beyond doubt by live {video[1]} video "
+                            f"with highly accurate {video[2]}.")
             elif c.binding_status == "non_binding_guidance":
                 # Condense lists of lures without making general precautions
                 # appear specific to the verification process.
                 lure = re.fullmatch(r"Never respond to messages offering / promising (.+?) to receive prize money from (.+?) etc\.", text)
                 if lure:
-                    text = f"Never respond to messages promising {lure[1]} to claim a prize."
+                    text = f"Ignore prize claims promising {lure[1]}."
+                if text == "Never click on links sent through SMS / emails or reply to promotional SMS / emails.":
+                    text = "Never click SMS or email links or reply to promotional messages."
                 if text.startswith("Never share OTP / PIN / personal details, etc., in any form with anyone"):
                     text = text.replace("OTP / PIN / personal details, etc., in any form", "your OTP, PIN or other personal details")
             role = {"binding": "Binding rule", "non_binding_guidance": "Guidance"}.get(c.binding_status, "Source")
             heading = role + " · " + c.title
+            if c.binding_status == "non_binding_guidance" and c.title.startswith("RBI BE(A)WARE — "):
+                heading = "BE(A)WARE guidance"
+            elif c.binding_status == "binding" and c.title.startswith("RBI Master Direction — ") and c.title.endswith("(KYC)"):
+                heading = "Binding KYC Master Direction"
             groups.setdefault(heading, []).append("• " + text + f" [E{i}]")
         return "\n\n".join(lines + [title + "\n" + "\n".join(items) for title, items in groups.items()])
     if len(citations) == 2 and not preface and citations[0].document_id == citations[1].document_id:
@@ -144,6 +179,11 @@ def synthesize(question, citations, preface):
         obligation = re.fullmatch(r"The (.+?) shall also include (.+)\.", first)
         scope = re.search(r"The following instructions shall be applicable in (.+)\.", second)
         if obligation and scope:
+            schedule = re.fullmatch(r"a computation sheet of (.+?) \((\w+)\), and the amortisation schedule of the loan over the loan tenor", obligation[2])
+            scope_short = re.fullmatch(r"all new (.+? loans sanctioned on or after .+?), including fresh loans to existing customers, by a bank", scope[1])
+            if schedule and scope_short and schedule[2].lower() in question.lower():
+                return (f"{obligation[1]} must include the {schedule[2]} calculation sheet and full loan amortization schedule. [E1]\n"
+                        f"Applies to new {scope_short[1]}, including new loans to existing customers. [E2]")
             return f"The {obligation[1]} must include {obligation[2]}. [E1]\n\nApplies to {scope[1]}. [E2]"
     if len(citations) == 2 and not preface:
         active, old = citations
@@ -156,6 +196,10 @@ def synthesize(question, citations, preface):
             # corroborated prohibition. State both without repeating the gloss.
             rule = re.fullmatch(r"(.+?), if charged, for (.+?) shall be treated as (.+?) and shall not be levied in the form of (.+?) that is added to the rate of interest charged on the advances\. There shall be no capitalisation of (.+?), i\.e\., no further interest computed on such charges\.", current)
             if rule and current.replace(",", "").endswith(older.replace(",", "")) and not re.search(r"\b(unless|except|provided)\b", current, re.I):
+                if re.match(r"^(?:can|may)\b", question, re.I):
+                    return (f"For {rule[2]}, any {rule[1].lower()} must be treated as {rule[3]}. "
+                            f"Adding {rule[4]} to the interest rate is prohibited. [E1]\n"
+                            f"No capitalisation of {rule[5]}. [E1] Also in the superseded rule [E2].")
                 return (f"For {rule[2]}, any {rule[1].lower()} must be treated as {rule[3]}. "
                         f"It cannot be added to the interest rate as {rule[4]}. [E1]\n\n"
                         f"No capitalisation of {rule[5]} is allowed. [E1] The superseded provision also states this. [E2]")
@@ -169,6 +213,9 @@ def synthesize(question, citations, preface):
             controls = re.fullmatch(r"A bank shall have in place (a management structure to .+?) and shall ensure that (.+) contain provisions to address the same\.", a)
             policy = re.fullmatch(r"A bank intending to outsource any of its financial services shall put in place (a comprehensive outsourcing policy, approved by its Board)\.?", b)
             if controls and policy:
+                if controls[1] == "a management structure to monitor and control its outsourced activities" and controls[2] == "outsourcing agreements with its service provider":
+                    return ("Banks must maintain a comprehensive board-approved outsourcing policy [E2] "
+                            "and management oversight of outsourced activities, with monitoring and controls in provider agreements. [E1]")
                 return (f"A bank outsourcing financial services must maintain {policy[1]}. [E2]\n\n"
                         f"It must have {controls[1]} and include those controls in {controls[2]}. [E1]")
         if (re.search(r"\balign\b", question, re.I) and
@@ -181,6 +228,14 @@ def synthesize(question, citations, preface):
     multiple = len({c.document_id for c in citations}) > 1
     for i, c in enumerate(citations, 1):
         text = _render(c.exact_snippet)
+        if (not multiple and getattr(c, "source_type", None) == "annual_report"
+                and re.search(r"\boutlook\b", question, re.I) and not re.search(r"\b(?:exact|verbatim)\b", question, re.I)):
+            assessment = re.fullmatch(r"The (.+?) warrant monetary policy to be (.+?), while remaining watchful about the rapidly evolving global macroeconomic conditions\.", text)
+            if assessment:
+                year = re.search(r"\b\d{4}-\d{2}\b", c.title)
+                period = year[0] + " " if year else ""
+                lines.append(f"{period}assessment — {assessment[1]} warrant {assessment[2]} monetary policy and vigilance over global conditions. [E{i}]")
+                continue
         if text.endswith(","):
             text = text[:-1]+"."
         if "shall be treated as" in text and not re.search(r"\b(unless|except|provided)\b", text, re.I):
@@ -193,8 +248,8 @@ def synthesize(question, citations, preface):
             text = f"{duty[1]} must be automatically escalated to {duty[2]} for review."
             review = re.fullmatch(r"All complaints that are (.+?) by the bank’s internal grievance redress mechanism", duty[1])
             if review and duty[2] == "the office of the IO" and "Internal Ombudsman" in c.title:
-                text = (f"Complaints {review[1]} by the bank’s internal grievance process "
-                        "must be automatically escalated to the Internal Ombudsman’s office for review.")
+                text = (f"Complaints {review[1]} internally must be automatically escalated "
+                        "to the Internal Ombudsman for review.")
         # Only move a deadline when there is one complete, unconditional
         # obligation. Keep exceptions, lists, and multiple sentences intact.
         if " within " in text and len(text) < 280 and text.count(".") == 1 and text.endswith("."):

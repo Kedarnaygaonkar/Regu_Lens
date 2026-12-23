@@ -693,3 +693,27 @@ def test_item_citations_preserve_scope_and_reject_partial_lists():
     assert definition_schedule(q + " Exact wording please", [definition, schedule]) is None
     conditional = citation(definition.exact_snippet + " Subject to further checks.")
     assert definition_schedule(q, [schedule, conditional]) is None
+
+
+def test_contact_summary_preserves_scope_and_handles_issuer_disagreement():
+    from types import SimpleNamespace
+    from app.rag.synthesis import synthesize
+    url = "https://claims.example.org"
+    refs = [SimpleNamespace(exact_snippet="Claims Management System portal " + url,
+                            issuer="Reserve Bank of India"),
+            SimpleNamespace(exact_snippet=url, issuer="Reserve Bank of India")]
+    answer = synthesize("Which portal URL?", refs, ["As of 2024-01-01"])
+    assert "RBI Claims Management System" in answer and "As of 2024-01-01" in answer
+    assert "[E1]" in answer and "[E2]" in answer
+    refs[1].issuer = "Other"
+    assert "RBI" not in synthesize("Which portal URL?", refs, [])
+
+
+def test_authority_summary_preserves_ambiguity_and_all_references():
+    from types import SimpleNamespace
+    from app.rag.synthesis import authority_summary
+    rule = SimpleNamespace(binding_status="binding", source_type="policy")
+    guidance = SimpleNamespace(binding_status="non_binding_guidance", source_type="brochure")
+    answer = authority_summary([rule, guidance, rule], True)
+    assert "Multiple documents" in answer and "binding policies" in answer
+    assert all(answer.count(f"[E{i}]") == 1 for i in range(1,4))

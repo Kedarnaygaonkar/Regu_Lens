@@ -38,7 +38,7 @@ from app.retrieval.local_index import current_index
 from app.retrieval.hybrid_retriever import document_catalog
 from app.rag.facets import additional_evidence
 from app.rag.authority import authority_examples
-from app.rag.synthesis import synthesize, focus_quotes, definition_schedule
+from app.rag.synthesis import authority_summary, synthesize, focus_quotes, definition_schedule
 from app.rag.source_planner import source_plan, diversify, VERSION, COMPARE, topics, ambiguous_source
 from app.rag.evidence_graph import build_evidence_graph
 from app.rag.query_decomposer import decompose_query, SubQuery
@@ -1266,7 +1266,10 @@ class AnswerGenerator:
                             ranked_chunks[:] = [(s, c) for s, c in ranked_chunks if c["chunk_id"] != row["chunk_id"]]
                             ranked_chunks.insert(len(citations) - 1, (extra[0].confidence, row))
                             ordered_chunks = [c for _, c in ranked_chunks]
-                parsed = {"answer": synthesize(request.question, citations, lines)}
+                if examples and not cutoff:
+                    parsed = {"answer": authority_summary(citations, examples[0]["_ambiguous"])}
+                else:
+                    parsed = {"answer": synthesize(request.question, citations, lines)}
                 if gen_mode == "local_extractive" and not cutoff and not examples and VERSION.search(request.question):
                     from app.rag.synthesis import focus_commencement
                     focus_commencement(request.question, citations)
