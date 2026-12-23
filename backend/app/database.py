@@ -115,49 +115,61 @@ def setup_indexes(db: Optional[Database] = None) -> None:
 
     # documents
     docs = db[Collections.DOCUMENTS]
-    docs.create_index("document_id", unique=True)
-    docs.create_index("content_hash")
-    docs.create_index("status")
-    docs.create_index("issuer")
-    docs.create_index("document_type")
-    docs.create_index("source_type")
-    docs.create_index("binding_status")
-    docs.create_index([("publication_date", pymongo.DESCENDING)])
-    docs.create_index([("effective_date", pymongo.DESCENDING)])
+    docs.create_indexes([
+        pymongo.IndexModel("document_id", unique=True),
+        pymongo.IndexModel("content_hash"),
+        pymongo.IndexModel("status"),
+        pymongo.IndexModel("issuer"),
+        pymongo.IndexModel("document_type"),
+        pymongo.IndexModel("source_type"),
+        pymongo.IndexModel("binding_status"),
+        pymongo.IndexModel([("publication_date", pymongo.DESCENDING)]),
+        pymongo.IndexModel([("effective_date", pymongo.DESCENDING)]),
+    ])
 
     # sections
     secs = db[Collections.SECTIONS]
-    secs.create_index("section_id", unique=True)
-    secs.create_index("document_id")
-    secs.create_index("content_hash")
+    secs.create_indexes([
+        pymongo.IndexModel("section_id", unique=True),
+        pymongo.IndexModel("document_id"),
+        pymongo.IndexModel("content_hash"),
+    ])
 
     # chunks
     chunks = db[Collections.CHUNKS]
-    chunks.create_index("chunk_id", unique=True)
-    chunks.create_index("document_id")
-    chunks.create_index("section_id")
-    chunks.create_index("content_hash")
-    chunks.create_index("document_status")
-    chunks.create_index("source_type")
-    chunks.create_index("binding_status")
-    chunks.create_index([("created_at", pymongo.DESCENDING)])
+    chunks.create_indexes([
+        pymongo.IndexModel("chunk_id", unique=True),
+        pymongo.IndexModel("document_id"),
+        pymongo.IndexModel("section_id"),
+        pymongo.IndexModel("content_hash"),
+        pymongo.IndexModel("document_status"),
+        pymongo.IndexModel("source_type"),
+        pymongo.IndexModel("binding_status"),
+        pymongo.IndexModel([("created_at", pymongo.DESCENDING)]),
+    ])
 
     # document_relationships
     rels = db[Collections.DOCUMENT_RELATIONSHIPS]
-    rels.create_index("relationship_id", unique=True)
-    rels.create_index("source_document_id")
-    rels.create_index("target_document_id")
-    rels.create_index("relationship_type")
+    rels.create_indexes([
+        pymongo.IndexModel("relationship_id", unique=True),
+        pymongo.IndexModel("source_document_id"),
+        pymongo.IndexModel("target_document_id"),
+        pymongo.IndexModel("relationship_type"),
+    ])
 
     # duplicate_groups
     dups = db[Collections.DUPLICATE_GROUPS]
-    dups.create_index("group_id", unique=True)
-    dups.create_index("canonical_chunk_id")
+    dups.create_indexes([
+        pymongo.IndexModel("group_id", unique=True),
+        pymongo.IndexModel("canonical_chunk_id"),
+    ])
 
     # evaluation_cases
     evals = db[Collections.EVALUATION_CASES]
-    evals.create_index("case_id", unique=True)
-    evals.create_index("question_type")
+    evals.create_indexes([
+        pymongo.IndexModel("case_id", unique=True),
+        pymongo.IndexModel("question_type"),
+    ])
 
     # evaluation_results
     results = db[Collections.EVALUATION_RESULTS]

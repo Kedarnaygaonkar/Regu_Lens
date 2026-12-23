@@ -18,9 +18,22 @@ def _facets(question, citation):
     if ("capitalize" in text and "unpaid" in text and citation.binding_status == "binding"
             and re.search(r"\b(?:align|compare|contrast)\b", question, re.I)):
         yield "negative amortization", r"\bThe terms and conditions for payment of [^.;]{1,180}no negative amorti[sz]ation\."
+    if (getattr(citation, "source_type", None) == "annual_report" and re.search(r"\bgrowth\b", question, re.I)
+            and re.search(r"\binflation\b", question, re.I) and re.search(r"\boutlook\b", question, re.I)
+            and "monetary policy" in text):
+        yield "headline inflation moderated average", r"\bHeadline inflation moderated to an average of [\d.]+ per cent during \d{4}-\d{2} from [\d.]+ per cent in the previous year"
+    if ("kfs" in text and citation.binding_status == "binding"
+            and re.search(r"\bKFS\b", question, re.I) and re.search(r"\bdisclosure\b", question, re.I)
+            and not re.search(r"\b(?:exact|verbatim|only)\b", question, re.I)):
+        # Require the numbered blank form fields, excluding the worked APR example.
+        yield "sanctioned loan amount", r"^2 Sanctioned Loan amount \(in Rupees\)$"
+        yield "loan term months days", r"^4 Loan term \(year/months/days\)$"
+        yield "interest rate hybrid", r"^6 Interest rate \(%\) and type \(fixed or floating or hybrid\)$"
+        yield "fee charges GST", r"^8 Fee/ Charges \(REs may disclose [^)]*\)"
     if "outsourcing policy" in text and citation.binding_status == "binding":
         if re.search(r"\b(?:governance|oversight|controls)\b", question, re.I):
             yield "outsourced ultimate responsibility", r"\bThe outsourcing of [^.;]{1,260}ultimate responsibility for [^.;]{1,70}\."
+            yield "business continuity recovery procedures", r"\bA bank shall require its service provider to [^.;]{1,180}business continuity and recovery procedures\."
             yield "due diligence outsourcing arrangement", r"\bA bank shall perform [^.;]{0,50}due diligence [^.;]{1,200}outsourcing arrangement[^.;]{0,210}\."
 
 

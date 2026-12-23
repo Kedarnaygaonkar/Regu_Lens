@@ -22,7 +22,6 @@ import time
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-import httpx
 
 from app.config import get_settings
 from app.database import Collections, get_sync_db
@@ -44,7 +43,7 @@ from app.rag.evidence_graph import build_evidence_graph
 from app.rag.query_decomposer import decompose_query, SubQuery
 from app.detection.supersession_engine import utc_day, version_snapshot
 from app.retrieval.hybrid_retriever import hybrid_retrieve
-from app.retrieval.keyword_search import tokenize_query
+from app.retrieval.keyword_search import source_tokens, tokenize_query
 
 logger = logging.getLogger(__name__)
 
@@ -137,7 +136,7 @@ def _root(word):
 
 @lru_cache(maxsize=2048)
 def _document_terms(heading, text, focused):
-    terms = tokenize_query(f"{heading} {text}")
+    terms = source_tokens(heading, text)
     return frozenset(_root(t) for t in terms) if focused else frozenset(terms)
 
 
@@ -260,6 +259,7 @@ def _call_ollama(question: str, evidence_text: str, supersession_context: str, b
         "Answer strictly from the evidence and output ONLY valid JSON."
     )
     url = base_url.rstrip("/") + "/api/generate"
+    import httpx
     with httpx.Client(timeout=60.0) as client:
         resp = client.post(
             url,
@@ -1251,7 +1251,7 @@ class AnswerGenerator:
                 if (gen_mode == "local_extractive" and not examples and not base_filters
                         and not historic and not VERSION.search(request.question)
                         and not any(c.get("as_of") for c in cited_chunks)
-                        and re.search(r"\b(scams?|warnings?|governance|oversight|controls|align|fraud awareness)\b", request.question, re.I)):
+                        and re.search(r"\b(scams?|warnings?|governance|oversight|controls|align|outlook|disclosure|fraud awareness)\b", request.question, re.I)):
                     # Enrich only after the primary evidence has passed the ordinary
                     # relevance, scope and abstention gates.
                     for row, quote in additional_evidence(request.question, tuple(citations), index_provider, catalog):

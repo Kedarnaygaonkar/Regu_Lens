@@ -6,6 +6,7 @@ an IDF-weighted BM25-style token + phrase scorer on local MongoDB / mongomock.
 from __future__ import annotations
 
 import logging
+from functools import lru_cache
 import math
 import re
 from collections import Counter
@@ -53,6 +54,12 @@ _CHUNK_PROJECTION = {
     "binding_status": 1,
     "metadata": 1,
 }
+
+
+@lru_cache(maxsize=2048)
+def source_tokens(heading: str, text: str):
+    """Reuse immutable corpus tokens across indexing and relevance scoring."""
+    return tuple(tokenize_query(f"{heading} {text}"))
 
 
 def tokenize_query(text: str) -> List[str]:

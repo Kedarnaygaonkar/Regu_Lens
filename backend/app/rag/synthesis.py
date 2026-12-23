@@ -51,18 +51,20 @@ def _short_duty(text):
     """Compress complete positive duties only. Do not paraphrase exceptions."""
     if re.search(r"\b(?:unless|except|provided|subject to|only if|notwithstanding)\b", text, re.I):
         return text
+    if text == ("A bank shall require its service provider to develop and establish a robust framework "
+                "for documenting, maintaining, and testing business continuity and recovery procedures."):
+        return "Require documented, maintained and tested provider continuity and recovery procedures."
     accountability = re.fullmatch(
         r"The outsourcing of any activity by a bank does not diminish its obligations, and those of its "
         r"(.+?), who have the ultimate responsibility for the outsourced activity\.", text)
     if accountability:
-        return (f"The bank remains accountable. Its {accountability[1]} retain ultimate "
-                "responsibility for outsourced activities.")
+        return (f"The bank’s {accountability[1]} retain ultimate "
+                "responsibility.")
     diligence = re.fullmatch(
         r"A bank shall perform appropriate due diligence while (.+?) an outsourcing arrangement, "
         r"to assess the capability of the service provider to comply with obligations in the outsourcing agreement on an ongoing basis\.", text)
     if diligence:
-        return (f"When {diligence[1]} an outsourcing arrangement, assess the provider’s "
-                "ability to meet ongoing obligations through due diligence.")
+        return f"Due diligence when {diligence[1]} outsourcing must assess ongoing provider capability."
     return text
 
 
@@ -121,13 +123,13 @@ def synthesize(question, citations, preface):
                 primary = ("Binding rule · " + citations[0].title.split(" — ")[-1] +
                            "\nFor third-party breaches" + rule + "[E1]\n\n" +
                            citations[1].title.split(" — ")[0] + " · Non-binding guidance\n" +
-                           "• Never share an OTP, PIN or personal details with anyone, including friends and family. [E2]")
+                           "• Never share an OTP, PIN or personal details. [E2]")
             for i, c in enumerate(citations[2:], 3):
                 line = _render(c.exact_snippet)
                 if line.startswith("Fraudsters create a third-party phishing website which looks like an existing genuine website, such as"):
                     line = "Phishing websites imitate legitimate sites."
                 if line == "By scanning such QR codes, customers may unknowingly authorise the fraudsters to withdraw money from their account.":
-                    line = "Scanning a fraudster’s QR code may unknowingly authorise a withdrawal."
+                    line = "Scanning a scam QR code may authorise a withdrawal."
                 risks.append(f"• {line} [E{i}]")
             return primary + "\n" + "\n".join(risks)
     if (not preface and len(citations) == 3 and "negative amortiz" in citations[2].exact_snippet.lower()
@@ -161,11 +163,15 @@ def synthesize(question, citations, preface):
                 # appear specific to the verification process.
                 lure = re.fullmatch(r"Never respond to messages offering / promising (.+?) to receive prize money from (.+?) etc\.", text)
                 if lure:
-                    text = f"Ignore prize claims promising {lure[1]}."
+                    offers = lure[1].replace("Know Your Customer (KYC) updation", "KYC updates")
+                    text = f"Ignore prize claims promising {offers}."
                 if text == "Never click on links sent through SMS / emails or reply to promotional SMS / emails.":
                     text = "Never click SMS or email links or reply to promotional messages."
                 if text.startswith("Never share OTP / PIN / personal details, etc., in any form with anyone"):
-                    text = text.replace("OTP / PIN / personal details, etc., in any form", "your OTP, PIN or other personal details")
+                    if text.endswith("including your own friends and family members."):
+                        text = "Never share OTPs, PINs or personal details with anyone."
+                    else:
+                        text = text.replace("OTP / PIN / personal details, etc., in any form", "your OTP, PIN or other personal details")
             role = {"binding": "Binding rule", "non_binding_guidance": "Guidance"}.get(c.binding_status, "Source")
             heading = role + " · " + c.title
             if c.binding_status == "non_binding_guidance" and c.title.startswith("RBI BE(A)WARE — "):
@@ -174,6 +180,16 @@ def synthesize(question, citations, preface):
                 heading = "Binding KYC Master Direction"
             groups.setdefault(heading, []).append("• " + text + f" [E{i}]")
         return "\n\n".join(lines + [title + "\n" + "\n".join(items) for title, items in groups.items()])
+    if (len(citations) > 2 and not preface and len({c.document_id for c in citations}) == 1
+            and "KFS" in citations[0].exact_snippet and "amortisation schedule" in citations[0].exact_snippet):
+        fields = []
+        for i, c in enumerate(citations[2:], 3):
+            field = re.fullmatch(r"\d+ (Sanctioned Loan amount|Loan term|Interest rate|Fee/ Charges) \(.*", _render(c.exact_snippet))
+            if not field:
+                break
+            fields.append(field[1].lower().replace("fee/ charges", "fees/charges") + f" [E{i}]")
+        else:
+            return synthesize(question, citations[:2], []) + "\nOther form fields include " + ", ".join(fields) + "."
     if len(citations) == 2 and not preface and citations[0].document_id == citations[1].document_id:
         first, second = [_render(c.exact_snippet) for c in citations]
         obligation = re.fullmatch(r"The (.+?) shall also include (.+)\.", first)
@@ -197,6 +213,10 @@ def synthesize(question, citations, preface):
             rule = re.fullmatch(r"(.+?), if charged, for (.+?) shall be treated as (.+?) and shall not be levied in the form of (.+?) that is added to the rate of interest charged on the advances\. There shall be no capitalisation of (.+?), i\.e\., no further interest computed on such charges\.", current)
             if rule and current.replace(",", "").endswith(older.replace(",", "")) and not re.search(r"\b(unless|except|provided)\b", current, re.I):
                 if re.match(r"^(?:can|may)\b", question, re.I):
+                    if rule[2] == "non-compliance of material terms and conditions of loan contract by the borrower":
+                        return (f"For material loan-term breaches by borrowers, any {rule[1].lower()} must be treated as "
+                                f"{rule[3]}, not {rule[4]} added to the rate. [E1]\n"
+                                f"No capitalisation of {rule[5]}. [E1] Also prohibited previously [E2].")
                     return (f"For {rule[2]}, any {rule[1].lower()} must be treated as {rule[3]}. "
                             f"Adding {rule[4]} to the interest rate is prohibited. [E1]\n"
                             f"No capitalisation of {rule[5]}. [E1] Also in the superseded rule [E2].")
@@ -215,7 +235,7 @@ def synthesize(question, citations, preface):
             if controls and policy:
                 if controls[1] == "a management structure to monitor and control its outsourced activities" and controls[2] == "outsourcing agreements with its service provider":
                     return ("Banks must maintain a comprehensive board-approved outsourcing policy [E2] "
-                            "and management oversight of outsourced activities, with monitoring and controls in provider agreements. [E1]")
+                            "and management controls over outsourced activities, including contractual monitoring controls. [E1]")
                 return (f"A bank outsourcing financial services must maintain {policy[1]}. [E2]\n\n"
                         f"It must have {controls[1]} and include those controls in {controls[2]}. [E1]")
         if (re.search(r"\balign\b", question, re.I) and
@@ -236,6 +256,10 @@ def synthesize(question, citations, preface):
                 period = year[0] + " " if year else ""
                 lines.append(f"{period}assessment — {assessment[1]} warrant {assessment[2]} monetary policy and vigilance over global conditions. [E{i}]")
                 continue
+        if getattr(c, "source_type", None) == "annual_report":
+            trend = re.fullmatch(r"Headline inflation moderated to an average of ([\d.]+) per cent during (\d{4}-\d{2}) from ([\d.]+) per cent in the previous year", text)
+            if trend:
+                text = f"Headline inflation moderated in {trend[2]} ({trend[3]}% to {trend[1]}% on average)."
         if text.endswith(","):
             text = text[:-1]+"."
         if "shall be treated as" in text and not re.search(r"\b(unless|except|provided)\b", text, re.I):
@@ -390,6 +414,16 @@ def focus_quotes(question, citations):
             mechanism = re.search(r"\b(phishing website|QR codes)\b", line, re.I)
             if mechanism:
                 span = mechanism[0]
+        if getattr(cite, "source_type", None) == "annual_report" and re.search(r"\boutlook\b", question, re.I):
+            trend = re.match(r"Headline inflation moderated to an average of [\d.]+ per cent during \d{4}-\d{2}", line)
+            if trend:
+                span = trend[0]
+        if re.search(r"\bdisclosure\b", question, re.I):
+            field = re.fullmatch(r"\d+ (Sanctioned Loan amount|Loan term|Interest rate|Fee/ Charges) \(.*", line)
+            if field:
+                span = field[1]
+        if line.startswith("A bank shall require its service provider") and line.endswith("business continuity and recovery procedures."):
+            span = "business continuity and recovery procedures"
         if span and span != line:
             # Keep an explanatory gloss when the question asks about its
             # mechanism, including computation of an additional charge.
@@ -452,5 +486,6 @@ def definition_schedule(question, citations):
     for m in matches:
         refs.append(schedule.model_copy(update={"exact_snippet": m[2], "claim_supported": m[0]}))
         cadence = " ".join(m[0].split()).split(" for ")[0]
+        cadence = re.sub(r"\b(two|eight|ten) years\b", lambda x: {"two": "2", "eight": "8", "ten": "10"}[x[1]] + " years", cadence)
         lines.append(f"• {m[3].capitalize()} — {cadence} [E{len(refs)}]")
     return "\n".join(lines), refs

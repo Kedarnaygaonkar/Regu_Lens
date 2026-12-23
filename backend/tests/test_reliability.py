@@ -730,3 +730,24 @@ def test_heading_boost_preserves_substrings_and_scope():
         assert hits[0]["keyword_score"] == pytest.approx(1.2 * hits[1]["keyword_score"])
     assert index.heading_hits.cache_info().currsize == 1
     assert index.lookup(["0"], "bank forecl", [], 2, True)[1][0]["chunk_id"] == "0"
+
+
+def test_kfs_template_patterns_exclude_worked_values():
+    from types import SimpleNamespace
+    import re
+    from app.rag.facets import _facets
+
+    source = SimpleNamespace(binding_status="binding", text_excerpt="KFS disclosure")
+    patterns = dict(_facets("What KFS disclosure fields are required?", source))
+    amount = patterns["sanctioned loan amount"]
+    assert re.search(amount, "2 Sanctioned Loan amount (in Rupees)")
+    assert not re.search(amount, "2 Sanctioned Loan amount (in Rupees) 20000")
+    assert not list(_facets("KFS disclosure date only", source))
+
+
+def test_corpus_token_reuse_preserves_query_tokenization():
+    from app.retrieval.keyword_search import source_tokens, tokenize_query
+
+    text = "KYC updates in 2024-25, KYC and risk"
+    assert source_tokens("Policy", text) == tuple(tokenize_query("Policy " + text))
+    assert source_tokens("Policy", text) is source_tokens("Policy", text)

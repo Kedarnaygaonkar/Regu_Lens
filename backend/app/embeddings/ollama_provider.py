@@ -4,7 +4,6 @@ from __future__ import annotations
 import logging
 from typing import List
 
-import httpx
 
 from app.embeddings.base import EmbeddingProvider
 
@@ -43,6 +42,7 @@ class OllamaEmbeddingProvider(EmbeddingProvider):
 
         def _call_batch():
             # Newer Ollama versions support /api/embed with batch input
+            import httpx
             with httpx.Client(timeout=self._timeout) as client:
                 resp = client.post(
                     f"{self._base_url}/api/embed",

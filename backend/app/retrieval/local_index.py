@@ -10,7 +10,7 @@ import numpy as np
 
 from app.config import get_settings
 from app.database import Collections, get_sync_db, is_mock_db
-from app.retrieval.keyword_search import tokenize_query, _CHUNK_PROJECTION
+from app.retrieval.keyword_search import source_tokens, tokenize_query, _CHUNK_PROJECTION
 
 _lock = RLock()
 _cached = None
@@ -41,7 +41,7 @@ class LocalIndex:
         vectors = defaultdict(list)
         for i, row in enumerate(rows):
             self.documents[row["document_id"]].add(i)
-            terms = tokenize_query(f"{row.get('section_title') or ''} {row.get('text') or ''}")
+            terms = source_tokens(row.get("section_title") or "", row.get("text") or "")
             self.lengths.append(len(terms))
             for term, freq in Counter(terms).items():
                 self.postings[term][i] = freq

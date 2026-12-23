@@ -107,6 +107,15 @@ app.include_router(evaluation_router)
 app.include_router(workspace_router)
 
 
+def _warm_local_search():
+    """Build the local corpus index concurrently with database index checks."""
+    try:
+        from app.retrieval.local_index import current_index
+        current_index()
+    except Exception:
+        logger.warning("Search warmup failed. The first search will retry.", exc_info=True)
+
+
 def startup_event():
     logger.info("ReguLens API starting up…")
     settings = get_settings()
@@ -116,6 +125,9 @@ def startup_event():
     if ping_db():
         kind = "mongomock (in-memory)" if is_mock_db() else "MongoDB"
         logger.info(f"✓ {kind} connected")
+        if not is_mock_db() and settings.embedding_provider == "local":
+            from threading import Thread
+            Thread(target=_warm_local_search, name="search-warmup", daemon=True).start()
         setup_indexes()
         logger.info("✓ Database indexes ensured")
     else:
