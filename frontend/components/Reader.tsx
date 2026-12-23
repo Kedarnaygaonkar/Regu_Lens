@@ -180,7 +180,7 @@ function Viewer({ source, close }: { source: Source; close: () => void }) {
         for (const hit of hits) {
           if (hit >= end || hit + needle.length <= start) continue;
           const from = offsets[Math.max(0, hit - start)],
-            tail = offsets[Math.min(end, hit + needle.length) - 1],
+            tail = offsets[Math.min(end, hit + needle.length) - start - 1],
             to = tail + (raw.codePointAt(tail)! > 65535 ? 2 : 1);
           const mark = document.createElement("mark");
           mark.textContent = raw.slice(from, to);
