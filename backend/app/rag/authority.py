@@ -50,7 +50,7 @@ def _candidate_pairs(advice, rules):
             yield shortest, rule
 
 
-def _examples(db, doc, pattern, index):
+def _examples(db, doc, pattern, index, literal=None):
     query = {"document_id": doc["document_id"], "metadata.chunking_strategy": "structure_aware",
              "chunk_type": {"$ne": "reference"}}
     seen = set()
@@ -58,7 +58,11 @@ def _examples(db, doc, pattern, index):
         chunks = db[Collections.CHUNKS].find(query, _CHUNK_PROJECTION).limit(1200)
     else:
         ids = sorted(index.documents.get(doc["document_id"], ()))[:1200]
-        chunks = (index.rows[i] for i in ids if index.rows[i].get("chunk_type") != "reference")
+        # For a quoted modality the first word is necessary even if the PDF
+        # splits the phrase over two lines. The original regex is still authoritative.
+        chunks = (index.rows[i] for i in ids
+                  if index.rows[i].get("chunk_type") != "reference"
+                  and (not literal or literal in index.text_lower[i]))
     for chunk in chunks:
         for line, terms in _source_lines(chunk["text"], pattern):
             if line in seen:
@@ -69,7 +73,7 @@ def _examples(db, doc, pattern, index):
                 return
 
 
-def authority_examples(question, filters, snapshot, index_provider):
+def authority_examples(question, filters, snapshot, index_provider, catalog=None):
     """Return None for ordinary queries, [] for an unsupported authority comparison."""
     if not re.search(r"\b(?:non[- ]binding|advisory|guidance)\b", question, re.I):
         return None
@@ -84,7 +88,7 @@ def authority_examples(question, filters, snapshot, index_provider):
     statuses, eligible, _ = snapshot(day)
     db = get_sync_db()
     roles = {"binding": [], "non_binding_guidance": []}
-    docs = list(db[Collections.DOCUMENTS].find({"document_id": {"$in": sorted(eligible)}},
+    docs = [d for did, d in catalog.items() if did in eligible] if catalog is not None else list(db[Collections.DOCUMENTS].find({"document_id": {"$in": sorted(eligible)}},
         {"document_id": 1, "source_type": 1, "publication_date": 1, "binding_status": 1,
          "issuer": 1, "title": 1, "doc_title": 1}))
     if _anchors(question, docs):
@@ -111,7 +115,8 @@ def authority_examples(question, filters, snapshot, index_provider):
     duty = re.compile(r"\b" + quoted[1] + r"\b", re.I) if quoted else _DUTY
     index = index_provider()
     advice = [item for d in roles["non_binding_guidance"] for item in _examples(db, d, _ADVICE, index)]
-    rules = [item for d in roles["binding"] for item in _examples(db, d, duty, index)]
+    literal = quoted[1].lower().split()[0] if quoted else None
+    rules = [item for d in roles["binding"] for item in _examples(db, d, duty, index, literal)]
     if not advice or not rules:
         return []
     # Prefer a pair that shares concrete subject vocabulary. A shared subject
@@ -146,7 +151,7 @@ def authority_examples(question, filters, snapshot, index_provider):
         chunk["_example"] = line
         chunk["_ambiguous"] = any(len(group) > 1 for group in roles.values())
         rows.append(chunk)
-    for row in _enrich_with_document_info(rows):
+    for row in _enrich_with_document_info(rows, catalog):
         row["document_status"] = statuses[row["document_id"]]
         if day:
             row["as_of"] = str(day)

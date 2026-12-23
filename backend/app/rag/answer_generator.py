@@ -998,7 +998,7 @@ class AnswerGenerator:
         decomposed.subqueries = [q for q in decomposed.subqueries if q.purpose != "comparison"]
         examples = None
         if not self.baseline and request.use_cross_document_reasoning:
-            examples = authority_examples(request.question, base_filters, snapshot, index_provider)
+            examples = authority_examples(request.question, base_filters, snapshot, index_provider, catalog)
         plans = []
         # Independent contact lookups in explicitly named publications do not
         # require version traversal or a cross-document inference.

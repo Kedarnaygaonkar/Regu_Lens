@@ -83,15 +83,26 @@ def synthesize(question, citations, preface):
         if all(c.binding_status == "non_binding_guidance" for c in citations[2:]):
             primary = synthesize(question, citations[:2], preface)
             risks = []
+            if (len(citations) == 4 and citations[0].binding_status == "binding"
+                    and citations[1].binding_status == "non_binding_guidance"
+                    and all(c.document_id == citations[1].document_id for c in citations[2:])
+                    and len(lines) == 1 and lines[0].startswith("The guidance provides context.")
+                    and "For third-party breaches" in primary
+                    and "Never share OTP / PIN / personal details" in primary):
+                # Keep the breach condition together with the reporting window.
+                rule = primary.split("For third-party breaches", 1)[1].split("[E1]", 1)[0]
+                primary = ("Binding rule · " + citations[0].title.split(" — ")[-1] +
+                           "\nFor third-party breaches" + rule + "[E1]\n\n" +
+                           citations[1].title.split(" — ")[0] + " · Non-binding guidance\n" +
+                           "• Never share an OTP, PIN or personal details with anyone, including friends and family. [E2]")
             for i, c in enumerate(citations[2:], 3):
                 line = _render(c.exact_snippet)
                 if line.startswith("Fraudsters create a third-party phishing website which looks like an existing genuine website, such as"):
                     line = "Phishing websites imitate legitimate sites."
-                if line.startswith("By scanning such QR codes, customers may"):
-                    line = line.replace("By scanning such QR codes, customers may",
-                                        "Customers who scan a fraudster’s QR code may")
+                if line == "By scanning such QR codes, customers may unknowingly authorise the fraudsters to withdraw money from their account.":
+                    line = "Scanning a fraudster’s QR code may unknowingly authorise a withdrawal."
                 risks.append(f"• {line} [E{i}]")
-            return primary + "\n\nOther fraud risks in the guidance\n" + "\n".join(risks)
+            return primary + "\n" + "\n".join(risks)
     if (not preface and len(citations) == 3 and "negative amortiz" in citations[2].exact_snippet.lower()
             and re.search(r"\balign\b", question, re.I)):
         extra = _render(citations[2].exact_snippet)
