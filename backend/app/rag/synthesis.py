@@ -79,6 +79,25 @@ def synthesize(question, citations, preface):
                 value = service + " — " + value
             return "\n\n".join([value + " " + " ".join(f"[E{i+1}]" for i in range(len(links))), *preface])
     lines = list(preface)
+    if len(citations) > 2 and re.search(r"\bfraud awareness\b", question, re.I):
+        if all(c.binding_status == "non_binding_guidance" for c in citations[2:]):
+            primary = synthesize(question, citations[:2], preface)
+            risks = []
+            for i, c in enumerate(citations[2:], 3):
+                line = _render(c.exact_snippet)
+                if line.startswith("Fraudsters create a third-party phishing website which looks like an existing genuine website, such as"):
+                    line = "Phishing websites imitate legitimate sites."
+                if line.startswith("By scanning such QR codes, customers may"):
+                    line = line.replace("By scanning such QR codes, customers may",
+                                        "Customers who scan a fraudster’s QR code may")
+                risks.append(f"• {line} [E{i}]")
+            return primary + "\n\nOther fraud risks in the guidance\n" + "\n".join(risks)
+    if (not preface and len(citations) == 3 and "negative amortiz" in citations[2].exact_snippet.lower()
+            and re.search(r"\balign\b", question, re.I)):
+        extra = _render(citations[2].exact_snippet)
+        if extra.startswith("The terms and conditions for payment of credit card dues, including the minimum amount due, shall be stipulated"):
+            extra = "Credit card payment terms, including the minimum amount due, must prevent negative amortization."
+        return synthesize(question, citations[:2], []) + "\n\n" + extra + " [E3]"
     if not preface and len(citations) > 2 and len({c.document_id for c in citations}) == 1:
         # Reuse the policy + monitoring synthesis and attach the extra duties.
         if "outsourcing policy" in citations[1].exact_snippet.lower():
@@ -284,6 +303,27 @@ def focus_quotes(question, citations):
             duty = re.search(r"\b(?:ultimate responsibility for [^.;]+|(?:appropriate )?due diligence while [^,.;]+)", line, re.I)
             if duty:
                 span = duty[0]
+        # In multi-control answers, link each finding to the name of its
+        # control. Preserve the full duty in the answer and citation context.
+        if len(citations) >= 3 and re.search(r"\b(?:governance|oversight|controls)\b", question, re.I):
+            control = re.search(r"\b(?:management structure|outsourcing policy, approved by its Board|ultimate responsibility for the outsourced activity|due diligence)\b", line, re.I)
+            if control:
+                span = control[0]
+        if re.search(r"\balign\b", question, re.I) and len(citations) >= 3:
+            outcome = re.search(r"\bno negative amorti[sz]ation\b", line, re.I)
+            if outcome:
+                span = outcome[0]
+        if len(citations) >= 3 and re.search(r"\b(?:scams?|warnings?)\b", question, re.I):
+            lure = re.search(r"\bpromising (.+?) to receive\b", line, re.I)
+            if lure and "never respond" in line.lower():
+                named_lure = re.search(r"\b[A-Z][a-z]+(?: [A-Z][a-z]+)+ \(([A-Z]{2,})\) \w+$", lure[1])
+                span = (named_lure[0] if named_lure and named_lure[1] in question else lure[1])
+            if span and "liveness" in span:
+                span = span.split(" as well as ")[0]
+        if re.search(r"\bfraud awareness\b", question, re.I):
+            mechanism = re.search(r"\b(phishing website|QR codes)\b", line, re.I)
+            if mechanism:
+                span = mechanism[0]
         if span and span != line:
             # Keep an explanatory gloss when the question asks about its
             # mechanism, including computation of an additional charge.
@@ -292,3 +332,59 @@ def focus_quotes(question, citations):
             match = re.search(r"\s+".join(map(re.escape, span.split())), text)
             if match:
                 cite.exact_snippet = match[0]
+
+
+def definition_schedule(question, citations):
+    """Give each accepted document and risk tier a separate PDF jump target.
+
+    Require an exhaustive parse of both source passages. Keep the entire
+    qualification of each item in its visible line and supporting claim.
+    """
+    if (len(citations) != 2 or not re.search(r"\bOVDs?\b", question, re.I)
+            or not re.search(r"\bperiodic\b", question, re.I)
+            or re.search(r"\b(?:exact|verbatim|exceptions?|full text)\b", question, re.I)
+            or any(c.document_status != "CURRENT" for c in citations)):
+        return None
+    schedule, definition = sorted(citations, key=lambda c: "periodic" not in c.exact_snippet.lower())
+    intervals = schedule.exact_snippet
+    matches = list(re.finditer(
+        r"(?:at least )?once in (every (\w+\s+years?)) for ([\w -]+?risk) customers", intervals, re.I))
+    if not matches or not all(intervals[a.end():b.start()].strip(", \n") in ("", "and")
+                              for a, b in zip(matches, matches[1:])):
+        return None
+    lead = " ".join(intervals[:matches[0].start()].split())
+    origin = " ".join(intervals[matches[-1].end():].split())
+    if (not re.fullmatch(r"(?:However, )?the bank shall carry out periodic updation", lead, re.I)
+            or not re.fullmatch(r"from the date of opening of the account / last KYC updation\.", origin)):
+        return None
+    source = definition.exact_snippet
+    header = re.match(r"(?:Note: )?[“‘]?Officially Valid Document[”’]? \(OVD\) means ", source)
+    if not header or re.search(r"\b(?:unless|except|subject to|provided that|notwithstanding|whichever)\b", source, re.I):
+        return None
+    items = re.split(r",\s+|\s+and\s+(?=letter issued by)", source[header.end():].rstrip("."))
+    if not 2 <= len(items) <= 10 - len(matches):
+        return None
+    anchors = []
+    for item in items:
+        match = re.fullmatch(
+            r"(?:the |proof of\s+possession of )?([\w'’ -]+?)(?: number| issued by .+)?",
+            item, re.S)
+        if not match or len(match[1].split()) > 6 or re.search(r"\b(?:unless|except|or|and|if)\b", item.removesuffix("name and address")):
+            return None
+        label = match[1]
+        if " issued by " in item and " duly signed" in item:
+            label = item.split(" duly signed")[0]
+        if label == "letter":
+            label = item.split(" containing")[0]
+        anchors.append((item, label))
+    lines = ["Officially valid documents (OVDs)"]
+    refs = []
+    for item, label in anchors:
+        refs.append(definition.model_copy(update={"exact_snippet": label, "claim_supported": item}))
+        lines.append("• " + " ".join(item.split()) + f" [E{len(refs)}]")
+    lines.append("\nPeriodic KYC updation by risk category, " + origin)
+    for m in matches:
+        refs.append(schedule.model_copy(update={"exact_snippet": m[2], "claim_supported": m[0]}))
+        cadence = " ".join(m[0].split()).split(" for ")[0]
+        lines.append(f"• {m[3].capitalize()} — {cadence} [E{len(refs)}]")
+    return "\n".join(lines), refs

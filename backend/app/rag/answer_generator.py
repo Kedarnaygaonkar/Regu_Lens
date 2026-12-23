@@ -38,7 +38,7 @@ from app.retrieval.local_index import current_index
 from app.retrieval.hybrid_retriever import document_catalog
 from app.rag.facets import additional_evidence
 from app.rag.authority import authority_examples
-from app.rag.synthesis import synthesize, focus_quotes
+from app.rag.synthesis import synthesize, focus_quotes, definition_schedule
 from app.rag.source_planner import source_plan, diversify, VERSION, COMPARE, topics, ambiguous_source
 from app.rag.evidence_graph import build_evidence_graph
 from app.rag.query_decomposer import decompose_query, SubQuery
@@ -1251,7 +1251,7 @@ class AnswerGenerator:
                 if (gen_mode == "local_extractive" and not examples and not base_filters
                         and not historic and not VERSION.search(request.question)
                         and not any(c.get("as_of") for c in cited_chunks)
-                        and re.search(r"\b(scams?|warnings?|governance|oversight|controls)\b", request.question, re.I)):
+                        and re.search(r"\b(scams?|warnings?|governance|oversight|controls|align|fraud awareness)\b", request.question, re.I)):
                     # Enrich only after the primary evidence has passed the ordinary
                     # relevance, scope and abstention gates.
                     for row, quote in additional_evidence(request.question, tuple(citations), index_provider, catalog):
@@ -1271,7 +1271,11 @@ class AnswerGenerator:
                     from app.rag.synthesis import focus_commencement
                     focus_commencement(request.question, citations)
                 if gen_mode == "local_extractive" and not cutoff and not examples and not VERSION.search(request.question):
-                    focus_quotes(request.question, citations)
+                    details = definition_schedule(request.question, citations) if not lines else None
+                    if details:
+                        parsed["answer"], citations = details
+                    else:
+                        focus_quotes(request.question, citations)
             else:
                 for i, c in enumerate(citations, 1):
                     day = by_id[c.chunk_id].get("as_of")

@@ -664,3 +664,32 @@ def test_schedule_and_scope_cover_distinct_acronyms():
                                [(0.9, chunk)], 0.22, [])
     assert len(result["citations"]) == 2
     assert all(c["exact_snippet"] in text for c in result["citations"])
+
+
+def test_authority_pairs_preserve_ties_and_disjoint_fallback():
+    from app.rag.authority import _candidate_pairs
+    advice = [({}, "first", {"shipment"}), ({}, "next", {"account"})]
+    rules = [({}, "r1", {"shipment"}), ({}, "r2", {"shipment", "account"})]
+    assert list(_candidate_pairs(advice, rules)) == [
+        (advice[0], rules[0]), (advice[0], rules[1]), (advice[1], rules[1])]
+    other = [({}, "x", {"different"})]
+    assert list(_candidate_pairs(advice, other)) == [(advice[1], other[0])]
+
+
+def test_item_citations_preserve_scope_and_reject_partial_lists():
+    from app.rag.synthesis import definition_schedule
+    from app.models.query import Citation
+    def citation(text):
+        return Citation(document_id="d", title="Test", document_status="CURRENT",
+                        exact_snippet=text, claim_supported=text, text_excerpt=text)
+    schedule = citation("The bank shall carry out periodic updation at least once in every two years "
+                        "for high-risk customers and once in every 10 years for low-risk customers "
+                        "from the date of opening of the account / last KYC updation.")
+    definition = citation("Officially Valid Document (OVD) means the passport, the driving licence.")
+    q = "Which OVDs and periodic review intervals apply?"
+    text, rows = definition_schedule(q, [definition, schedule])
+    assert len(rows) == 4 and "at least once" in text and "last KYC updation" in text
+    assert all(r.exact_snippet in r.claim_supported in r.text_excerpt for r in rows)
+    assert definition_schedule(q + " Exact wording please", [definition, schedule]) is None
+    conditional = citation(definition.exact_snippet + " Subject to further checks.")
+    assert definition_schedule(q, [schedule, conditional]) is None
