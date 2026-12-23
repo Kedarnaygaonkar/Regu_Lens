@@ -652,3 +652,15 @@ def test_shared_service_highlight_keeps_full_quotes():
     items = make()
     focus_quotes("Show both portal URLs", items)
     assert all(url in c.exact_snippet for c in items)
+
+
+def test_schedule_and_scope_cover_distinct_acronyms():
+    from app.rag.answer_generator import _focused_extracts
+    text = ("The KFS shall also include the APR and payment schedule. "
+            "The following instructions shall be applicable in all new retail and MSME term loans "
+            "sanctioned on or after October 1, 2024.")
+    chunk = dict(document_id="d", chunk_id="c", text=text)
+    result = _focused_extracts("What details does the KFS and APR schedule include for retail and MSME term loans?",
+                               [(0.9, chunk)], 0.22, [])
+    assert len(result["citations"]) == 2
+    assert all(c["exact_snippet"] in text for c in result["citations"])

@@ -579,7 +579,7 @@ def _focused_extracts(question, ranked, threshold, notes):
 
     modal = re.search(r"\b(mandatory|compulsory|required|necessary|permitted|prohibited|allowed)\b", question, re.I)
     clauses, focuses = {}, {}
-    subjects = frozenset(required)
+    subjects = required.copy()
     frequency = Counter(t for _, c in ranked[:12] for t in _passages(c["text"])[2])
     for score, chunk in ranked[:12]:
         if score < threshold:
@@ -798,7 +798,7 @@ def _focused_extracts(question, ranked, threshold, notes):
                       and "applicable" in x[2] and "on or after" in x[2] and len(x[3]) >= 3]
             if scopes:
                 scope = max(scopes, key=lambda x: x[0])
-                if scope[2] != duty[2] and set.union(scope[4], duty[4]) >= required:
+                if scope[2] != duty[2] and (scope[4] | duty[4]) >= required:
                     return {"abstained": False, "citations": [
                         dict(document_id=c["document_id"], chunk_id=c["chunk_id"],
                              exact_snippet=re.sub(r"^\(\d+\)(?=The )", "", part))
