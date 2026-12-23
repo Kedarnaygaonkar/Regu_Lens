@@ -22,6 +22,7 @@ from app.api import (
     relationships_router,
     search_router,
 )
+from app.api.workspace import router as workspace_router
 from app.config import get_settings
 from app.database import is_mock_db, ping_db, setup_indexes
 from app.utils.logging import setup_logging
@@ -103,6 +104,7 @@ app.include_router(ask_router)
 app.include_router(relationships_router)
 app.include_router(detection_router)
 app.include_router(evaluation_router)
+app.include_router(workspace_router)
 
 
 def startup_event():

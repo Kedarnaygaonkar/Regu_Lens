@@ -1,3 +1,4 @@
+import {Analytics} from "@/components/Explore";
 import Link from "next/link";
 import { fetchDocuments, fetchHealth } from "@/lib/api";
 
@@ -40,6 +41,7 @@ export default async function Dashboard() {
       {[[loaded?docs.total:"—","Documents"],[count("CURRENT"),"Current"],[count("GUIDANCE"),"Guidance"],[count("SUPERSEDED"),"Superseded"]].map(([v,label])=><Link key={label} href="/documents"><span>{label}</span><strong>{v}</strong></Link>)}
     </div>
     {loaded&&docs.total>docs.documents.length&&<p>Status totals cover the latest {docs.documents.length} records.</p>}
+    {loaded && <Analytics docs={docs.documents||[]}/>}
     <div className="deskGrid">
       <section className="library"><header><h2>Recent documents</h2><Link href="/documents">View all →</Link></header>
         {!loaded?<p role="alert">The library could not be loaded.</p>:!recentDocs.length?<Link href="/upload">Upload the first document →</Link>:

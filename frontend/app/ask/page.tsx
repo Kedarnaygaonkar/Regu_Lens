@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { ask } from "@/lib/api";
 
+import {Reader} from "@/components/Reader";
+import {remember,Bookmark,Pipeline} from "@/components/Notebook";
 interface Citation {
+  chunk_id?:string;
   document_id: string;
   title: string;
   doc_title?: string;
@@ -29,6 +32,7 @@ interface SupersessionNote {
 }
 
 interface AskResponse {
+  retrieved_chunk_ids?:string[];
   question: string;
   answer: string;
   status: string;
@@ -106,6 +110,7 @@ export default function AskPage() {
   const [includeSuperseded, setIncludeSuperseded] = useState(false);
   const [activeTab, setActiveTab] = useState<"citations" | "evidence" | "graph">("citations");
 
+  const [entry,setEntry]=useState<ReturnType<typeof remember>>();
   const [copyLabel,setCopyLabel] = useState("Copy with sources");
   const handleAsk = useCallback(async (q: string) => {
     setCopyLabel("Copy with sources");
@@ -117,6 +122,7 @@ export default function AskPage() {
     try {
       const res = await ask(q, 10, includeSuperseded, undefined, asOf);
       setResponse(res);
+      setEntry(remember(res,asOf,includeSuperseded));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to generate answer.");
     } finally {
@@ -127,6 +133,12 @@ export default function AskPage() {
   useEffect(() => {
     const id = requestAnimationFrame(() => {
       try {
+        const replay=sessionStorage.getItem("regulens.replay");
+        if(replay){
+          sessionStorage.removeItem("regulens.replay");
+          const saved=JSON.parse(replay);
+          if(!saved.scope){setQuestion(saved.question);setAsOf(saved.asOf);setIncludeSuperseded(saved.history);return}
+        }
         const q = sessionStorage.getItem("regulens.pending");
         if (q) {
           sessionStorage.removeItem("regulens.pending");
@@ -218,6 +230,7 @@ export default function AskPage() {
 
       {response && (
         <div className="space-y-4 animate-fade-in-up">
+          <Pipeline response={response}/><Bookmark entry={entry}/>
           {/* Drift warnings */}
           {response.drift_warnings && response.drift_warnings.length > 0 && (
             <div className="glass-card p-4" style={{ background: "rgba(245, 158, 11, 0.08)", borderColor: "rgba(245, 158, 11, 0.35)" }}>
@@ -357,6 +370,7 @@ export default function AskPage() {
                         <p className="text-xs mt-2" style={{ color: "#94a3b8" }}>
                           {cite.claim_supported !== cite.exact_snippet && <><strong>Claim</strong> {cite.claim_supported}</>}
                         </p>
+                        <Reader source={cite}/>
                         {(cite.exact_snippet || cite.text_excerpt) && (
                           <blockquote
                             className="text-xs mt-2 p-2.5 rounded italic"

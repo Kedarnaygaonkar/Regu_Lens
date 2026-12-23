@@ -2,6 +2,7 @@ import { fetchDocument, fetchDocumentRelationships, fetchDocumentSections } from
 import { DocumentAskBox } from "@/components/DocumentAskBox";
 import { notFound } from "next/navigation";
 
+import {Reader} from "@/components/Reader";
 function StatusBadge({ status }: { status: string }) {
   const label = status.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
   return <span className={`badge status-${status.toLowerCase()}`}>{label}</span>;
@@ -35,6 +36,7 @@ export default async function DocumentDetailPage({
           <div className="flex-1">
             <div className="flex items-center gap-2 flex-wrap mb-2">
               <StatusBadge status={document.status} />
+              {document.original_filename?.toLowerCase().endsWith(".pdf") && <Reader source={{document_id:id,title}}/>}
               {document.binding_status && (
                 <span
                   className="badge"

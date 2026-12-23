@@ -1,5 +1,6 @@
 "use client";
 
+import {diffWordsWithSpace} from "diff";
 import { useState, useEffect } from "react";
 import {
   autoDetectRelationships,
@@ -198,10 +199,12 @@ export default function RelationshipsPage() {
   };
 
   const handleCompare = async (srcId: string, tgtId: string) => {
-    setComparing(true);
+    setError("");setComparison(null);setComparing(true);
     try {
       const res = await compareDocuments(srcId, tgtId);
       setComparison(res);
+      requestAnimationFrame(()=>document.getElementById("compare-result")?.scrollIntoView());
+    } catch {setError("Comparison unavailable for this pair.");
     } finally {
       setComparing(false);
     }
@@ -220,7 +223,8 @@ export default function RelationshipsPage() {
 
       {/* Create link form */}
       <form onSubmit={handleCreate} className="glass-card p-6 mb-6 space-y-4">
-        <h2 className="font-bold text-white">Link Two Documents</h2>
+        <h2 className="font-bold text-white">Link or compare documents</h2>
+        <button type="button" className="smallAction" disabled={!sourceId||!targetId||sourceId===targetId||comparing} onClick={()=>handleCompare(sourceId,targetId)}>Compare without linking</button>
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-semibold mb-1" style={{ color: "#94a3b8" }}>
@@ -407,10 +411,12 @@ export default function RelationshipsPage() {
 
       {/* Side-by-side Old vs New Comparison Panel */}
       {comparison && (
-        <div className="glass-card p-6 mt-6" style={{ borderColor: "rgba(6, 182, 212, 0.4)" }}>
+        <div id="compare-result" className="glass-card p-6 mt-6" style={{ borderColor: "rgba(6, 182, 212, 0.4)" }}>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-bold text-white">Compare Older and Newer Documents</h2>
             <button className="btn-secondary text-xs" onClick={() => setComparison(null)}>Close</button>
+            <span><del>Removed</del> · <ins>Added</ins> in paired excerpts</span>
+            <button className="smallAction" onClick={()=>window.print()}>Print comparison</button>
           </div>
 
           {comparison.summary_points && comparison.summary_points.length > 0 && (
@@ -466,13 +472,13 @@ export default function RelationshipsPage() {
                       <p className="font-semibold text-red-300 mb-1">
                         Older document · page {d.old_page ?? "unknown"} {d.old_figures.length > 0 && `· Figures: ${d.old_figures.join(", ")}`}
                       </p>
-                      <p style={{ color: "#cbd5e1" }}>{d.old_excerpt}</p>
+                      <p style={{ color: "#cbd5e1" }}><Changes before={d.old_excerpt} after={d.new_excerpt} old/></p>
                     </div>
                     <div>
                       <p className="font-semibold text-emerald-300 mb-1">
                         Newer document · page {d.new_page ?? "unknown"} {d.new_figures.length > 0 && `· Figures: ${d.new_figures.join(", ")}`}
                       </p>
-                      <p style={{ color: "#e2e8f0" }}>{d.new_excerpt}</p>
+                      <p style={{ color: "#e2e8f0" }}><Changes before={d.old_excerpt} after={d.new_excerpt}/></p>
                     </div>
                   </div>
                 </div>
@@ -509,4 +515,12 @@ export default function RelationshipsPage() {
       )}
     </div>
   );
+}
+
+function Changes({before,after,old=false}:{before:string;after:string;old?:boolean}){
+ return diffWordsWithSpace(before||"",after||"").map((p,i)=>{
+   if(p.added)return old?null:<ins key={i}>{p.value}</ins>;
+   if(p.removed)return old?<del key={i}>{p.value}</del>:null;
+   return p.value;
+ });
 }

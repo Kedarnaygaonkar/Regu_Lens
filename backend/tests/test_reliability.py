@@ -555,3 +555,25 @@ def test_browser_and_request_boundaries(client):
                           "Access-Control-Request-Method": "POST"}).status_code == 200
     assert client.get("/relationships/compare?source_id=a&target_id=a").status_code == 400
     assert client.get("/relationships/compare?source_id=a&target_id=b").status_code == 404
+
+
+def test_workspace_original_and_private_activity(client, tmp_path):
+    db = get_sync_db()
+    data = b"%PDF-1.4\\n"
+    path = tmp_path / "record.pdf"
+    path.write_bytes(data)
+    db.documents.insert_one({"document_id": "demo", "file_path": str(path),
+                             "content_hash": hashlib.sha256(data).hexdigest()})
+    uri = "/documents/demo/original"
+    assert client.get(uri).content == data
+    path.write_bytes(data + b"changed")
+    assert client.get(uri).status_code == 409
+    db.documents.update_one({}, {"$set": {"file_path": __file__}})
+    assert client.get(uri).status_code == 404
+    assert client.get("/documents/missing/original").status_code == 404
+    assert client.get("/workspace/activity").json()["p95"] is None
+    db.query_logs.insert_many([{"latency": i, "query": "private", "abstained": i == 99}
+                               for i in range(101)])
+    report = client.get("/workspace/activity").json()
+    assert (report["requests"], report["median"], report["p95"], report["abstained"]) == (100, 50.5, 95, 1)
+    assert "private" not in str(report)

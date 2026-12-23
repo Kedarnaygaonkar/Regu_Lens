@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./workspace.css";
 import { Sidebar } from "@/components/Sidebar";
 
 export const metadata: Metadata = {

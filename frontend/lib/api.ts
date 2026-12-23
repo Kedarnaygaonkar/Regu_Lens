@@ -1,7 +1,7 @@
 // API client for ReguLens backend
 
 const publicUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-const API_BASE = typeof window === "undefined" ? process.env.INTERNAL_API_URL || publicUrl : publicUrl;
+export const API_BASE = typeof window === "undefined" ? process.env.INTERNAL_API_URL || publicUrl : publicUrl;
 
 async function readResponse(response: Response) {
   const data = await response.json();

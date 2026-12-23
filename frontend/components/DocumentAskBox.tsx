@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import {Reader} from "@/components/Reader";
+import {remember,Bookmark,Pipeline} from "@/components/Notebook";
+import { useState,useEffect } from "react";
 import { ask } from "@/lib/api";
 
 interface Citation {
@@ -18,6 +20,7 @@ interface Citation {
 }
 
 interface AskDocResponse {
+  question:string;
   answer: string;
   status: string;
   confidence: number;
@@ -30,6 +33,16 @@ interface AskDocResponse {
 export function DocumentAskBox({ documentId, title }: { documentId: string; title: string }) {
   const [question, setQuestion] = useState("");
   const [response, setResponse] = useState<AskDocResponse | null>(null);
+  const [entry,setEntry]=useState<ReturnType<typeof remember>>();
+  useEffect(()=>{
+    const frame=requestAnimationFrame(()=>{
+      try{
+        const saved=JSON.parse(sessionStorage.getItem("regulens.replay")||"null");
+        if(saved?.scope===documentId){sessionStorage.removeItem("regulens.replay");setQuestion(saved.question)}
+      }catch{}
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[documentId]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -40,6 +53,7 @@ export function DocumentAskBox({ documentId, title }: { documentId: string; titl
     try {
       const res = await ask(question, 8, true, documentId);
       setResponse(res);
+      setEntry(remember({...res,document_id_filter:documentId},"",true));
     } catch {
       setError("Failed to query document.");
     } finally {
@@ -71,6 +85,7 @@ export function DocumentAskBox({ documentId, title }: { documentId: string; titl
 
       {response && (
         <div className="mt-4 space-y-3">
+          <Pipeline response={response}/><Bookmark entry={entry}/>
           <div className="flex items-center gap-2 text-xs">
             <span
               className="badge"
@@ -114,6 +129,7 @@ export function DocumentAskBox({ documentId, title }: { documentId: string; titl
                     </span>
                     <span style={{ color: "#64748b" }}>#{i + 1}</span>
                   </div>
+                  <Reader source={c}/>
                   {c.exact_snippet && (
                     <p className="text-xs italic" style={{ color: "#cbd5e1" }}>
                       &ldquo;{c.exact_snippet}&rdquo;
