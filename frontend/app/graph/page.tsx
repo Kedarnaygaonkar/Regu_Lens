@@ -1,5 +1,5 @@
 import { Graph, type Doc } from "@/components/Explore";
-import { fetchDocuments, fetchAllRelationships } from "@/lib/api";
+import { API_BASE, fetchDocuments, fetchAllRelationships } from "@/lib/api";
 export default async function Page({
   searchParams,
 }: {
@@ -8,8 +8,12 @@ export default async function Page({
   const docs: Doc[] = [];
   await searchParams;
   let links;
+  let topics;
   try {
     links = await fetchAllRelationships();
+    topics = await fetch(API_BASE + "/workspace/topics", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
     while (true) {
       const batch = await fetchDocuments({ skip: docs.length, limit: 200 });
       docs.push(...batch.documents);
@@ -25,7 +29,17 @@ export default async function Page({
   return (
     <section className="desk lab">
       <h1>Knowledge graph</h1>
-      <Graph docs={docs} edges={links.relationships} />
+      <p>
+        {links.relationships.length} recorded links ·{" "}
+        {topics
+          ? topics.edges.length + " shared-topic pairs"
+          : "Topic search unavailable"}{" "}
+        {topics?.limited ? "(first 500)" : ""}
+      </p>
+      <Graph
+        docs={docs}
+        edges={[...links.relationships, ...(topics?.edges || [])]}
+      />
     </section>
   );
 }

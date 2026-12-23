@@ -1,4 +1,7 @@
 """Read-only research views. Never expose filesystem paths or query text."""
+import re
+from itertools import combinations
+from threading import BoundedSemaphore
 from hashlib import sha256
 from math import ceil
 from pathlib import Path
@@ -54,3 +57,83 @@ def original_pdf(document_id: str):
         "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": "sandbox",
     })
+
+
+# Discovery only. These matches never enter the relationship collection or version resolver.
+
+
+_TOPIC = re.compile(
+    r"\b(?:penal charges|internal ombudsman|credit cards?|debit cards?|"
+    r"know your customer|KYC|V-CIP|outsourcing|complaint management system|"
+    r"financial literacy|unauthori[zs]ed electronic transactions?|customer liability|"
+    r"phishing|one[ -]time password|OTP|monetary policy|digital payments?|"
+    r"customer due diligence|negative amorti[sz]ation|financial inclusion)\b", re.I)
+_ALIAS = {"know your customer": "kyc", "one-time password": "otp", "one time password": "otp",
+          "negative amortization": "negative amortisation"}
+_OCR = BoundedSemaphore(1)
+
+
+@router.get("/workspace/topics")
+def topic_links():
+    db = get_sync_db()
+    ids = set(db[Collections.DOCUMENTS].distinct("document_id"))
+    by_topic = {}
+    fields = {"document_id": 1, "text": 1, "page_start": 1, "page_number": 1}
+    query = {"chunk_type": {"$nin": ["reference", "REFERENCE"]}}
+    for chunk in db[Collections.CHUNKS].find(query, fields).sort("_id", 1):
+        doc = chunk.get("document_id")
+        page = chunk.get("page_start") or chunk.get("page_number")
+        if doc not in ids or not page:
+            continue
+        text = " ".join((chunk.get("text") or "").split())
+        for match in _TOPIC.finditer(text):
+            key = match[0].lower()
+            if key.endswith(("cards", "payments", "transactions")):
+                key = key[:-1]
+            group = by_topic.setdefault(_ALIAS.get(key, key), {})
+            if doc not in group:
+                group[doc] = dict(document_id=doc, page=page,
+                                  exact_snippet=text[max(0, match.start()-48):match.end()+55])
+    pairs = {}
+    limited = False
+    for topic, sources in sorted(by_topic.items()):
+        for a, b in combinations(sorted(sources), 2):
+            if (a, b) not in pairs and len(pairs) >= 500:
+                limited = True
+                break
+            pairs.setdefault((a, b), []).append(dict(topic=topic, quotes=[sources[a], sources[b]]))
+    return {"limited": limited, "edges": [
+        dict(relationship_id=f"topic:{a}:{b}", relationship_type="SHARED_TOPIC",
+             source_document_id=a, target_document_id=b, matches=matches)
+        for (a, b), matches in pairs.items()
+    ]}
+
+
+@router.get("/documents/{document_id}/ocr/{page}")
+def page_words(document_id: str, page: int):
+    """Read a single hash-verified page on demand. Coordinates are fractions of page size."""
+    import pymupdf
+    from PIL import Image
+    from app.ingestion.pdf_extractor import _configure_tesseract
+    if not _configure_tesseract():
+        raise HTTPException(503, "OCR unavailable.")
+    import pytesseract
+    if not _OCR.acquire(blocking=False):
+        raise HTTPException(429, "OCR busy. Try again shortly.")
+    try:
+        with pymupdf.open(stream=original_pdf(document_id).body, filetype="pdf") as pdf:
+            if not 1 <= page <= len(pdf):
+                raise HTTPException(404, "Unknown page.")
+            sheet = pdf[page-1]
+            scale = min(3, 2400 / max(sheet.rect.width, sheet.rect.height, 1))
+            pix = sheet.get_pixmap(matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csGRAY)
+            image = Image.frombytes("L", (pix.width, pix.height), pix.samples)
+        data = pytesseract.image_to_data(image, config="--psm 6", timeout=20,
+                                         output_type=pytesseract.Output.DICT)
+        return [dict(text=word, x=data["left"][i]/pix.width, y=data["top"][i]/pix.height,
+                     w=data["width"][i]/pix.width, h=data["height"][i]/pix.height)
+                for i, word in enumerate(data["text"]) if word.strip()]
+    except (RuntimeError, ValueError, OSError) as exc:
+        raise HTTPException(422, "Unable to read this page.") from exc
+    finally:
+        _OCR.release()

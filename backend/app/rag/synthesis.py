@@ -118,6 +118,19 @@ def synthesize(question, citations, preface):
     return "\n\n".join(lines)
 
 
+def focus_commencement(question, citations):
+    """Separate the rule's application date from the link date and original commencement."""
+    if not re.search(r"\b(?:effective date|when|commencement)\b", question, re.I) or re.search(
+            r"\b(?:verbatim|exact|exception|full|unless|as of)\b", question, re.I):
+        return
+    for cite in citations:
+        match = re.search(
+            r"\b(?:charging\s+[^.;]{1,60}?\s+in\s+respect\s+of\s+all\s+(?:the\s+)?(?:fresh|new)\s+[^.;]{1,80}?\s+from|shall\s+come\s+into\s+effect\s+from)"
+            r"\s+[A-Z][a-z]+\s+\d+,\s+\d{4}(?:\s+onwards)?\.?$", cite.exact_snippet)
+        if match and not re.search(r"\b(?:except|unless|only|not|subject to|provided)\b", cite.exact_snippet, re.I):
+            cite.exact_snippet = match[0]
+
+
 def focus_quotes(question, citations):
     """Highlight a contiguous operative clause inside a verified passage.
 
@@ -136,6 +149,17 @@ def focus_quotes(question, citations):
             # For a contact lookup give a copyable address. The label survives
             # in the full passage, including the document's official name.
             span = _URL.search(line)[0].rstrip(".,;")
+            # A corroborating link can also establish the service name.
+            if len(citations) > 1:
+                service = re.search(r"\b[A-Z][a-z]+(?: [A-Z][a-z]+){1,4} portal\b", line)
+                if service:
+                    span = line[service.start():].rstrip(".,;")
+        elif re.search(r"\b(?:outlook|prospects|forecast)\b", question, re.I):
+            # Keep the forecast and policy stance together. The full supporting
+            # sentence, including monitoring commentary, remains in the answer.
+            head, sep, _ = line.partition(", while remaining watchful")
+            if sep and "outlook" in head and not re.search(r"\b(?:risk|watch|condition)\w*", question, re.I):
+                span = head
         elif re.search(r"\b(governance|oversight|controls)\b", question, re.I):
             m = re.fullmatch(r".+?shall (?:put|have) in place (a [^.;]+?)(?: and shall ensure .+)?\.?", line)
             if m and not re.search(r"\b(?:not|only|if|when|where)\b", m[1], re.I):
@@ -157,6 +181,19 @@ def focus_quotes(question, citations):
             m = re.search(r"\bWithin [\w -]+? days? (?:Zero|No|Limited) liability\.?$", line)
             if m:
                 span = m[0]
+        if not span and re.search(r"\b(?:awareness|scam|warnings?)\b", question, re.I):
+            # Highlight the preventive action, retaining the entire warning in the answer.
+            action = re.match(r"^(?:➢ )?(Never share [^.;]{2,90}?), etc\., in any form with anyone", line, re.I)
+            control = re.search(r"\bshall have components with (.+? liveness [^,]+? technology)\b", line, re.I)
+            if action:
+                span = action[1]
+            elif control:
+                span = control[0]
+        if not span and re.search(r"\b(?:schedule|disclosure)\b", question, re.I):
+            # Highlight the named components of an inclusion duty.
+            duty = re.fullmatch(r"The \S+ shall (?:also )?include a computation sheet of (.+? schedule) of the loan over the loan tenor\.", line)
+            if duty:
+                span = duty[1]
         if span and span != line:
             # Keep an explanatory gloss when the question asks about its
             # mechanism, including computation of an additional charge.

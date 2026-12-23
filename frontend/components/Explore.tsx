@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
+import { Reader } from "./Reader";
 import Link from "next/link";
 import { API_BASE, resolveOperativeRule } from "@/lib/api";
 
@@ -15,6 +16,10 @@ export type Doc = {
   chunk_count: number;
 };
 type Edge = {
+  matches?: {
+    topic: string;
+    quotes: { document_id: string; page: number; exact_snippet: string }[];
+  }[];
   relationship_id: string;
   source_document_id: string;
   target_document_id: string;
@@ -226,7 +231,15 @@ export function Graph({ docs, edges }: Library) {
     [only, setOnly] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
   const drag = useRef<number[]>([]);
-  const shown = edges.filter((e) => !kind || e.relationship_type === kind);
+  const [topic, setTopic] = useState("");
+  const choices = Array.from(
+    new Set(edges.flatMap((e) => e.matches?.map((m) => m.topic) || [])),
+  ).sort();
+  const shown = edges.filter(
+    (e) =>
+      (!kind || e.relationship_type === kind) &&
+      (!topic || e.matches?.some((m) => m.topic === topic)),
+  );
   const linked = shown.filter((e) =>
     [e.source_document_id, e.target_document_id].includes(focus),
   );
@@ -259,7 +272,10 @@ export function Graph({ docs, edges }: Library) {
         <select
           aria-label="Relationship type"
           value={kind}
-          onChange={(e) => setKind(e.target.value)}
+          onChange={(e) => {
+            setKind(e.target.value);
+            setTopic("");
+          }}
         >
           <option value="">All link types</option>
           {Array.from(new Set(edges.map((e) => e.relationship_type))).map(
@@ -270,6 +286,25 @@ export function Graph({ docs, edges }: Library) {
             ),
           )}
         </select>
+        {choices.length > 0 && (
+          <select
+            aria-label="Shared topic"
+            value={topic}
+            onChange={(e) => {
+              setKind("");
+              setTopic(e.target.value);
+              const edge = edges.find((x) =>
+                x.matches?.some((m) => m.topic === e.target.value),
+              );
+              if (edge) setFocus(edge.source_document_id);
+            }}
+          >
+            <option value="">All topics</option>
+            {choices.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        )}
         <label>
           <input
             type="checkbox"
@@ -295,7 +330,7 @@ export function Graph({ docs, edges }: Library) {
         <section className="panel">
           <header>
             <h2>{nodes.length} documents</h2>
-            <small>{only ? linked.length : shown.length} recorded links</small>
+            <small>{only ? linked.length : shown.length} visible links</small>
           </header>
           <div
             className="map"
@@ -374,7 +409,8 @@ export function Graph({ docs, edges }: Library) {
                         fill="none"
                         stroke={linked.includes(e) ? "#77e6cc" : "#55798c"}
                         strokeWidth="2.5"
-                        markerEnd="url(#tip)"
+                        strokeDasharray={e.matches ? "6 5" : undefined}
+                        markerEnd={e.matches ? undefined : "url(#tip)"}
                       />
                     );
                   })}
@@ -407,8 +443,8 @@ export function Graph({ docs, edges }: Library) {
             </div>
           </div>
           <small>
-            Drag to pan. Arrows run from source to target. Isolated documents
-            have no visible link.
+            Drag to pan. Arrows show recorded links. Dashed lines show shared
+            terms only and cannot establish precedence.
           </small>
         </section>
         <section className="panel">
@@ -425,7 +461,7 @@ export function Graph({ docs, edges }: Library) {
             <Link href={href(focus)}>Open & ask ↗</Link>
             <Link href={"/timeline?doc=" + focus}>Dates ↗</Link>
           </div>
-          <h3>Recorded relationships</h3>
+          <h3>Connections</h3>
           {!linked.length && <p>No links for this selection.</p>}
           {linked.map((e) => {
             const from = e.source_document_id === focus;
@@ -433,16 +469,47 @@ export function Graph({ docs, edges }: Library) {
             return (
               <div className="excerpt" key={e.relationship_id}>
                 <small>
-                  {from ? "Outgoing" : "Incoming"} ·{" "}
+                  {e.matches ? "Topic match" : from ? "Outgoing" : "Incoming"} ·{" "}
                   {pretty(e.relationship_type)}
                 </small>
                 <button onClick={() => setFocus(other)}>
                   {docs.find((d) => d.document_id === other)?.title || other}
                 </button>
-                <p>
-                  {date(e.effective_from || e.effective_date)} ·{" "}
-                  {e.metadata?.origin || "Recorded"}
-                </p>
+                {e.matches ? (
+                  e.matches
+                    .filter((m) => !topic || m.topic === topic)
+                    .map((m) => (
+                      <details key={m.topic}>
+                        <summary>{m.topic}</summary>
+                        {m.quotes.map((q) => (
+                          <div key={q.document_id}>
+                            <p>…{q.exact_snippet}…</p>
+                            <Reader
+                              source={{
+                                ...q,
+                                title:
+                                  docs.find(
+                                    (d) => d.document_id === q.document_id,
+                                  )?.title || "Source",
+                              }}
+                              label={
+                                (q.document_id === focus
+                                  ? "Selected"
+                                  : "Related") +
+                                " · p. " +
+                                q.page
+                              }
+                            />
+                          </div>
+                        ))}
+                      </details>
+                    ))
+                ) : (
+                  <p>
+                    {date(e.effective_from || e.effective_date)} ·{" "}
+                    {e.metadata?.origin || "Recorded"}
+                  </p>
+                )}
                 <p>{e.metadata?.scope}</p>
               </div>
             );

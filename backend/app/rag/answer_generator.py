@@ -116,6 +116,7 @@ def _extract_best_snippet(text: str, query_tokens: List[str], max_len: int = 320
 
 
 @lru_cache(maxsize=8192)
+@lru_cache(maxsize=8192)
 def _root(word):
     """Conservative inflection matching for source-scoped English excerpts."""
     if len(word) >= 7 and word.endswith(("isation", "ization", "ise", "ize")):
@@ -457,6 +458,7 @@ def _duration(question):
     return bool(re.search(r"\b(time|deadline|days?|period|how long|interval|hours?|frequency|tenure|retention|duration|age limit|fixed term|delay|how soon|how quickly|how fast)\b", question, re.I))
 
 
+@lru_cache(maxsize=2048)
 def _tokens(text):
     return tuple(_root(t) for t in tokenize_query(re.sub(r"[/|]", " ", text)))
 
@@ -730,7 +732,15 @@ def _focused_extracts(question, ranked, threshold, notes):
                 merit += 14
             if verification and "live video" in part.lower() and len(hits) >= 2 and "shall" in part:
                 merit += 10
+            if verification and re.search(r"\b(liveness|spoof detection)\b", part, re.I) and "shall" in part:
+                merit += 15
             if awareness and chunk.get("binding_status") == "non_binding_guidance":
+                # Prefer a concrete attack mechanism and preventive action to general advice.
+                if re.search(r"\b(?:never|do not|avoid)\b", part, re.I):
+                    if re.search(r"\b(?:otp|phishing|qr code|unsolicited|suspicious links?)\b", part, re.I):
+                        merit += 8
+                    if "kyc" in part.lower() and re.search(r"\b(?:links?|sms|messages?)\b", part, re.I):
+                        merit += 7
                 if re.search(r"\b(?:do not|never|avoid|beware)\b", part, re.I) and hits:
                     merit += 5
                 if re.search(r"\b(intended to|purpose of this|foreword)\b", part, re.I):
@@ -846,6 +856,17 @@ def _missing_terms(question, chunks):
     return sorted(t for t in terms if not re.search(r"\b" + re.escape(t) + r"s?\b", evidence))
 
 
+@lru_cache(maxsize=1024)
+def _quote_pattern(quote):
+    """Compile only the whitespace-flexible, word-bounded literal, never an answer."""
+    pattern = r"\s+".join(re.escape(word) for word in quote.split())
+    if quote[0].isalnum():
+        pattern = r"(?<!\w)" + pattern
+    if quote[-1].isalnum():
+        pattern += r"(?!\w)"
+    return re.compile(pattern)
+
+
 def _lock_citations(
     raw_citations: List[Dict[str, Any]],
     retrieved_chunks: List[Dict[str, Any]],
@@ -865,12 +886,7 @@ def _lock_citations(
         if not isinstance(quote, str) or not quote.strip() or len(quote) > len(chunk["text"]):
             continue
         # Match the complete, case-sensitive span. Return the original whitespace.
-        pattern = r"\s+".join(re.escape(word) for word in quote.split())
-        if quote.strip()[0].isalnum():
-            pattern = r"(?<!\w)" + pattern
-        if quote.strip()[-1].isalnum():
-            pattern += r"(?!\w)"
-        match = re.search(pattern, chunk["text"])
+        match = _quote_pattern(quote.strip()).search(chunk["text"])
         if not match or (chunk["chunk_id"], match.span()) in seen:
             continue
         seen.add((chunk["chunk_id"], match.span()))
@@ -1215,6 +1231,9 @@ class AnswerGenerator:
                 if cutoff:
                     lines.insert(0, f"As of {cutoff}")
                 parsed = {"answer": synthesize(request.question, citations, lines)}
+                if gen_mode == "local_extractive" and not cutoff and not examples and VERSION.search(request.question):
+                    from app.rag.synthesis import focus_commencement
+                    focus_commencement(request.question, citations)
                 if gen_mode == "local_extractive" and not cutoff and not examples and not VERSION.search(request.question):
                     focus_quotes(request.question, citations)
             else:

@@ -25,6 +25,7 @@ type Entry = {
   id: string;
   time: number;
   data: Answer;
+  imported?: boolean;
   star: boolean;
   asOf: string;
   history: boolean;
@@ -129,6 +130,41 @@ export function Bookmark({ entry }: { entry?: ReturnType<typeof remember> }) {
     </div>
   );
 }
+function backup(rows: Entry[]) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob([JSON.stringify(rows)], { type: "application/json" }),
+  );
+  link.download = "regulens-history.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+function validRow(row: Entry) {
+  const text = (s: unknown) => typeof s === "string";
+  const id = (s: unknown) =>
+    typeof s === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(s);
+  const d = row?.data;
+  return (
+    id(row?.id) &&
+    Number.isFinite(row.time) &&
+    Math.abs(row.time) < 8640000000000000 &&
+    typeof row.star === "boolean" &&
+    typeof row.history === "boolean" &&
+    text(row.asOf) &&
+    text(d?.question) &&
+    text(d.answer) &&
+    text(d.status) &&
+    (d.document_id_filter == null || id(d.document_id_filter)) &&
+    Array.isArray(d.citations) &&
+    d.citations.every(
+      (c: Ref) =>
+        id(c?.document_id) &&
+        text(c.title) &&
+        (c.page == null || Number.isInteger(c.page)) &&
+        (c.exact_snippet == null || text(c.exact_snippet)),
+    )
+  );
+}
 export function Notebook() {
   const rows = list(useSyncExternalStore(subscribe, raw, () => "[]")).sort(
     (a, b) => b.time - a.time,
@@ -136,6 +172,28 @@ export function Notebook() {
   const [saved, setSaved] = useState(false),
     [q, setQ] = useState(""),
     [error, setError] = useState(false);
+  const [notice, setNotice] = useState("");
+  async function restore(file: File) {
+    try {
+      if (file.size > 5000000) throw Error();
+      const incoming = JSON.parse(await file.text());
+      if (!Array.isArray(incoming) || !incoming.every(validRow)) throw Error();
+      const merged = new Map(list().map((r) => [r.id, r]));
+      const count = merged.size;
+      for (const r of incoming)
+        if (!merged.has(r.id)) merged.set(r.id, { ...r, imported: true });
+      if (!write([...merged.values()])) throw Error();
+      setNotice(
+        "Imported " +
+          (merged.size - count) +
+          " snapshots. Existing entries kept.",
+      );
+    } catch {
+      setNotice(
+        "Import failed. Check the backup format, 5 MB limit and browser storage.",
+      );
+    }
+  }
   const visible = rows.filter(
     (r) =>
       (!saved || r.star) &&
@@ -149,9 +207,25 @@ export function Notebook() {
       <p>
         This browser keeps your last 60 unsaved answers and your bookmarks here.
         These snapshots can become outdated. Removing them leaves server audit
-        logs intact.
+        logs intact. Backups contain private text. Only import your own files.
       </p>
       <div className="toolbar">
+        <button disabled={!rows.length} onClick={() => backup(rows)}>
+          Export history
+        </button>
+        <label>
+          Import history{" "}
+          <input
+            type="file"
+            accept=".json"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void restore(f);
+              e.target.value = "";
+            }}
+          />
+        </label>
+        <span role="status">{notice}</span>
         <button aria-pressed={!saved} onClick={() => setSaved(false)}>
           All answers ({rows.length})
         </button>
@@ -183,6 +257,7 @@ export function Notebook() {
       {visible.map(({ data: d, ...r }) => (
         <article key={r.id} className="panel">
           <small>
+            {r.imported && "Imported · "}
             {new Date(r.time).toLocaleString()} · {d.status}{" "}
             {r.asOf && " · As of " + r.asOf}{" "}
             {r.history && " · Includes history"}

@@ -51,6 +51,8 @@ function Viewer({ source, close }: { source: Source; close: () => void }) {
     [searching, setSearching] = useState(false);
   const [searchNote, setSearchNote] = useState("");
   const searchId = useRef(0);
+  const [ocr, setOcr] = useState<{ page: number; needle: string }>();
+  const scanUrl = url.replace(/original$/, "ocr/") + page;
   useEffect(() => {
     const generation = searchId;
     modal.current?.showModal();
@@ -100,6 +102,7 @@ function Viewer({ source, close }: { source: Source; close: () => void }) {
     let active = true,
       render: RenderTask | undefined,
       layer: TextLayer | undefined;
+    const controller = new AbortController();
     host.replaceChildren();
     host.scrollTo(0, 0);
     (async () => {
@@ -146,6 +149,57 @@ function Viewer({ source, close }: { source: Source; close: () => void }) {
       await Promise.all([render.promise, layer.render()]);
       if (!active) return;
       // Match across text runs and PDF line breaks, preserving original glyph positions.
+      if (ocr?.page === page) {
+        setMsg("Reading this page with OCR…");
+        const result = await fetch(scanUrl, {
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        if (!result.ok) {
+          const err = await result.json();
+          if (active) setMsg(err.detail || "OCR unavailable.");
+          return;
+        }
+        const words: {
+          text: string;
+          x: number;
+          y: number;
+          w: number;
+          h: number;
+        }[] = await result.json();
+        if (!active) return;
+        let full = "";
+        const boxes = words.map((word) => {
+          const start = full.length;
+          full += normal(word.text);
+          return { ...word, start, end: full.length };
+        });
+        const needle = normal(ocr.needle);
+        const pos = needle ? full.indexOf(needle) : -1;
+        if (pos < 0) {
+          setMsg("No OCR match. Try a shorter phrase.");
+          return;
+        }
+        for (const box of boxes) {
+          if (box.end <= pos || box.start >= pos + needle.length) continue;
+          const mark = document.createElement("mark");
+          mark.title = box.text;
+          Object.assign(mark.style, {
+            position: "absolute",
+            left: 100 * box.x + "%",
+            top: 100 * box.y + "%",
+            width: 100 * box.w + "%",
+            height: 100 * box.h + "%",
+            background: "#ffc80066",
+          });
+          paper.append(mark);
+        }
+        paper
+          .querySelector("mark")
+          ?.scrollIntoView({ block: "center", inline: "center" });
+        setMsg("First OCR match · verify against the scan.");
+        return;
+      }
       const needle = normal(highlight);
       if (!needle) {
         setMsg("Original page");
@@ -220,14 +274,16 @@ function Viewer({ source, close }: { source: Source; close: () => void }) {
     });
     return () => {
       active = false;
+      controller.abort();
       render?.cancel();
       layer?.cancel();
     };
-  }, [pdf, page, zoom, highlight]);
+  }, [pdf, page, zoom, highlight, ocr, scanUrl]);
   async function find() {
     const needle = normal(query);
     if (!pdf || !needle) return;
     const id = ++searchId.current;
+    setOcr(undefined);
     setSearching(true);
     setSearchNote("");
     try {
@@ -339,11 +395,22 @@ function Viewer({ source, close }: { source: Source; close: () => void }) {
             <button disabled={!pdf || !normal(query) || searching}>
               {searching ? "Searching…" : "Find next page"}
             </button>
+            <button
+              type="button"
+              disabled={!pdf || searching || !normal(query || highlight)}
+              onClick={() => {
+                setSearchNote("");
+                setOcr({ page, needle: query || highlight });
+              }}
+            >
+              OCR this page
+            </button>
             {source.exact_snippet && (
               <button
                 type="button"
                 disabled={searching}
                 onClick={() => {
+                  setOcr(undefined);
                   setPage(source.page || 1);
                   setHighlight(source.exact_snippet || "");
                   setSearchNote("");

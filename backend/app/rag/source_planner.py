@@ -182,6 +182,11 @@ def source_plan(question, filters, include_old, *, snapshot=None, catalog=None):
         if version and did == row.get("source_document_id") and clauses:
             focus += [str(x) for x in clauses[:1]]
         # A bare heading often contains only the original topic. Keep timing terms when present.
+        if re.search(r"\b(?:compare|against|versus)\b", question, re.I):
+            if re.search(r"\b(?:V-CIP|video-based)\b", clause, re.I):
+                focus += ["liveness", "spoof"]
+            if re.search(r"\b(?:awareness|scam|warnings?)\b", clause, re.I):
+                focus += ["OTP", "phishing"]
         planned.append(SubQuery(query=" ".join(dict.fromkeys(focus)), filters={"document_id": did},
                                 purpose="source", source_clause=clause, requires_supersession_check=bool(row)))
     return planned[:6]

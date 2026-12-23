@@ -577,3 +577,28 @@ def test_workspace_original_and_private_activity(client, tmp_path):
     report = client.get("/workspace/activity").json()
     assert (report["requests"], report["median"], report["p95"], report["abstained"]) == (100, 50.5, 95, 1)
     assert "private" not in str(report)
+
+
+def test_topics_are_page_backed_and_do_not_create_version_edges(client):
+    db = get_sync_db()
+    for doc, text in [("a", "Check KYC and KYC"), ("b", "Know your customer procedures"),
+                      ("c", "unrelated"), ("d", "KYCx")]:
+        db.documents.insert_one({"document_id": doc})
+        db.chunks.insert_one({"document_id": doc, "text": text, "page_start": 4, "chunk_id": doc})
+    db.chunks.insert_one({"document_id":"c", "text":"KYC", "page_start":3,
+                          "chunk_type":"reference", "chunk_id":"generated"})
+    edge, = client.get("/workspace/topics").json()["edges"]
+    assert edge["relationship_type"] == "SHARED_TOPIC"
+    match, = edge["matches"]
+    assert match["topic"] == "kyc"
+    assert [(q["document_id"], q["page"]) for q in match["quotes"]] == [("a",4),("b",4)]
+    assert db.document_relationships.count_documents({}) == 0
+
+
+def test_citation_dates_keep_qualifications():
+    from types import SimpleNamespace
+    from app.rag.synthesis import focus_commencement
+    raw = "Except for renewals, the rules shall come into effect from May 1, 2025."
+    citation = SimpleNamespace(exact_snippet=raw)
+    focus_commencement("When does the successor apply?", [citation])
+    assert citation.exact_snippet == raw
