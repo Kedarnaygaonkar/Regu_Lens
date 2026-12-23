@@ -68,11 +68,21 @@ class LocalIndex:
             if len(members) < len(ids) // 3 and len(self.rows) <= 3000 and dim <= 512:
                 mask = np.isin(ids, list(members))
                 vector_rows[dim] = ids[mask], matrix[mask], norms[mask]
-        return members, factors, vector_rows
+        # Reuse document weights for frequent terms within this exact eligibility
+        # group. Never cache a question, ranking, or result. Unrecognised tokens
+        # bypass the cache, which is discarded with the index revision.
+        def weights(term):
+            posting = self.postings[term]
+            matching = posting.keys() & members
+            idf = log(1 + (len(members) - len(matching) + .5) / (len(matching) + .5))
+            return tuple((i, idf * posting[i] * 2.5 / (posting[i] + factors[i])) for i in matching)
+
+        weighted = lru_cache(maxsize=128)(weights) if len(self.rows) <= 3000 else weights
+        return members, weighted, vector_rows
 
     def lookup(self, eligible, query, embedding, k, keyword, *, for_fusion=False):
         copy_row = dict if for_fusion else _copy_value
-        members, factors, subset = self.group(frozenset(eligible))
+        members, weighted, subset = self.group(frozenset(eligible))
         count = len(members)
         if not count:
             return [], []
@@ -93,12 +103,10 @@ class LocalIndex:
         if terms:
             scores, hits = defaultdict(float), defaultdict(int)
             for term in sorted(terms):
-                posting = self.postings.get(term, {})
-                matching = posting.keys() & members
-                idf = log(1 + (count - len(matching) + .5) / (len(matching) + .5))
-                for i in matching:
-                    tf = posting[i]
-                    scores[i] += idf * tf * 2.5 / (tf + factors[i])
+                if term not in self.postings:
+                    continue
+                for i, contribution in weighted(term):
+                    scores[i] += contribution
                     hits[i] += 1
             phrase = query.strip().lower()
             boosts = {"": 1.0}

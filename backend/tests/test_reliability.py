@@ -602,3 +602,15 @@ def test_citation_dates_keep_qualifications():
     citation = SimpleNamespace(exact_snippet=raw)
     focus_commencement("When does the successor apply?", [citation])
     assert citation.exact_snippet == raw
+
+
+def test_named_direction_is_a_mention_only(client):
+    db = get_sync_db()
+    db.documents.insert_many([{"document_id":"src"}, {"document_id":"dest",
+        "title":"RBI Master Direction — Customer Records"}])
+    db.chunks.insert_one({"chunk_id":"m", "document_id":"src", "page_start":2,
+        "text":"Reserve Bank of India (Commercial Banks – Customer Records) Directions, 2025"})
+    mention, = client.get("/workspace/topics").json()["mentions"]
+    assert mention["target_document_id"] == "dest"
+    assert mention["mention"]["page"] == 2
+    assert client.get("/relationships").json()["relationships"] == []

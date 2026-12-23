@@ -16,6 +16,7 @@ export type Doc = {
   chunk_count: number;
 };
 type Edge = {
+  mention?: { document_id: string; page: number; exact_snippet: string };
   matches?: {
     topic: string;
     quotes: { document_id: string; page: number; exact_snippet: string }[];
@@ -392,7 +393,9 @@ export function Graph({ docs, edges }: Library) {
                     const dx = b.x - a.x,
                       dy = b.y - a.y,
                       f = 1 / Math.max(Math.abs(dx) / 100, Math.abs(dy) / 46);
-                    const bend = Math.abs(dx) > 290 && !dy ? -115 : 0;
+                    const bend =
+                      (Math.abs(dx) > 290 && !dy ? -115 : 0) +
+                      (e.matches ? 36 : e.mention ? -36 : 0);
                     return (
                       <path
                         key={e.relationship_id}
@@ -401,7 +404,8 @@ export function Graph({ docs, edges }: Library) {
                           a.x + dx * f,
                           a.y + dy * f,
                           "Q",
-                          (a.x + b.x) / 2,
+                          (a.x + b.x) / 2 +
+                            (!dx ? (Math.abs(dy) > 165 ? 220 : 0) + bend : 0),
                           (a.y + b.y) / 2 + bend,
                           b.x - dx * f,
                           b.y - dy * f,
@@ -409,7 +413,9 @@ export function Graph({ docs, edges }: Library) {
                         fill="none"
                         stroke={linked.includes(e) ? "#77e6cc" : "#55798c"}
                         strokeWidth="2.5"
-                        strokeDasharray={e.matches ? "6 5" : undefined}
+                        strokeDasharray={
+                          e.matches ? "6 5" : e.mention ? "2 4" : undefined
+                        }
                         markerEnd={e.matches ? undefined : "url(#tip)"}
                       />
                     );
@@ -443,8 +449,9 @@ export function Graph({ docs, edges }: Library) {
             </div>
           </div>
           <small>
-            Drag to pan. Arrows show recorded links. Dashed lines show shared
-            terms only and cannot establish precedence.
+            Drag to pan. Solid arrows show recorded links. Dotted arrows
+            identify title mentions. Dashed lines connect shared topics. Only
+            recorded version links affect precedence.
           </small>
         </section>
         <section className="panel">
@@ -475,7 +482,21 @@ export function Graph({ docs, edges }: Library) {
                 <button onClick={() => setFocus(other)}>
                   {docs.find((d) => d.document_id === other)?.title || other}
                 </button>
-                {e.matches ? (
+                {e.mention ? (
+                  <div>
+                    <p>{e.mention.exact_snippet}</p>
+                    <Reader
+                      source={{
+                        ...e.mention,
+                        title:
+                          docs.find(
+                            (d) => d.document_id === e.source_document_id,
+                          )?.title || "Source",
+                      }}
+                      label={"Check mention · p. " + e.mention.page}
+                    />
+                  </div>
+                ) : e.matches ? (
                   e.matches
                     .filter((m) => !topic || m.topic === topic)
                     .map((m) => (

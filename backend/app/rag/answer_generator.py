@@ -458,7 +458,6 @@ def _duration(question):
     return bool(re.search(r"\b(time|deadline|days?|period|how long|interval|hours?|frequency|tenure|retention|duration|age limit|fixed term|delay|how soon|how quickly|how fast)\b", question, re.I))
 
 
-@lru_cache(maxsize=2048)
 def _tokens(text):
     return tuple(_root(t) for t in tokenize_query(re.sub(r"[/|]", " ", text)))
 
@@ -599,6 +598,12 @@ def _focused_extracts(question, ranked, threshold, notes):
         pairs = set(zip(words, words[1:]))
         clean, original, _ = _passages(chunk["text"])
         segments = list(original)
+        if verification:
+            # The video-quality rule and anti-spoofing control may be consecutive
+            # list items. Preserve both when they occur together on the same page.
+            for a, b in zip(original, original[1:]):
+                if "live video" in a.lower() and "liveness" in b.lower() and a+" "+b in clean and len(a+b)<420:
+                    segments.append(a+" "+b)
         if contacts:
             for url in _WEB_ADDRESS.finditer(clean):
                 # Preserve the label immediately preceding a printed link.
@@ -739,8 +744,10 @@ def _focused_extracts(question, ranked, threshold, notes):
                 if re.search(r"\b(?:never|do not|avoid)\b", part, re.I):
                     if re.search(r"\b(?:otp|phishing|qr code|unsolicited|suspicious links?)\b", part, re.I):
                         merit += 8
+                    if "kyc" in question.lower() and "kyc" in part.lower():
+                        merit += 12
                     if "kyc" in part.lower() and re.search(r"\b(?:links?|sms|messages?)\b", part, re.I):
-                        merit += 7
+                        merit += 16 if "kyc" in question.lower() else 0
                 if re.search(r"\b(?:do not|never|avoid|beware)\b", part, re.I) and hits:
                     merit += 5
                 if re.search(r"\b(intended to|purpose of this|foreword)\b", part, re.I):

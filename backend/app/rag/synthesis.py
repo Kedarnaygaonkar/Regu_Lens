@@ -188,7 +188,8 @@ def focus_quotes(question, citations):
             if action:
                 span = action[1]
             elif control:
-                span = control[0]
+                video = re.search(r"\blive video in the V-CIP\b", line, re.I)
+                span = line[video.start():control.end()] if video and video.start()<control.start() else control[0]
         if not span and re.search(r"\b(?:schedule|disclosure)\b", question, re.I):
             # Highlight the named components of an inclusion duty.
             duty = re.fullmatch(r"The \S+ shall (?:also )?include a computation sheet of (.+? schedule) of the loan over the loan tenor\.", line)

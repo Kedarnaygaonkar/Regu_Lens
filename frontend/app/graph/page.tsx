@@ -32,13 +32,20 @@ export default async function Page({
       <p>
         {links.relationships.length} recorded links ·{" "}
         {topics
-          ? topics.edges.length + " shared-topic pairs"
+          ? topics.mentions.length +
+            " title mentions · " +
+            topics.edges.length +
+            " shared-topic pairs"
           : "Topic search unavailable"}{" "}
         {topics?.limited ? "(first 500)" : ""}
       </p>
       <Graph
         docs={docs}
-        edges={[...links.relationships, ...(topics?.edges || [])]}
+        edges={[
+          ...links.relationships,
+          ...(topics?.mentions || []),
+          ...(topics?.edges || []),
+        ]}
       />
     </section>
   );

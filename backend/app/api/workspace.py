@@ -76,7 +76,18 @@ _OCR = BoundedSemaphore(1)
 @router.get("/workspace/topics")
 def topic_links():
     db = get_sync_db()
-    ids = set(db[Collections.DOCUMENTS].distinct("document_id"))
+    docs = list(db[Collections.DOCUMENTS].find({}, {"document_id": 1, "title": 1}))
+    ids = {d["document_id"] for d in docs}
+    # Match the distinctive title of a direction, never just its acronym.
+    titles = {}
+    for d in docs:
+        title = d.get("title") or ""
+        if "master direction" in title.lower():
+            key = re.sub(r" \([^()]+\)$", "", title.split("—")[-1]).strip().lower()
+            if len(key) >= 12:
+                titles.setdefault(key, []).append(d["document_id"])
+    mentions = {}
+    named = re.compile(r"\bCommercial Banks\s*[-–—]\s*([^()]{8,120}?)\)\s+Directions?,?\s+\d{4}\b", re.I)
     by_topic = {}
     fields = {"document_id": 1, "text": 1, "page_start": 1, "page_number": 1}
     query = {"chunk_type": {"$nin": ["reference", "REFERENCE"]}}
@@ -86,6 +97,14 @@ def topic_links():
         if doc not in ids or not page:
             continue
         text = " ".join((chunk.get("text") or "").split())
+        for mention in named.finditer(text):
+            targets = titles.get(mention[1].strip().lower(), [])
+            if len(targets) == 1 and targets[0] != doc and len(mentions) < 500:
+                target = targets[0]
+                mentions.setdefault((doc, target), dict(
+                    relationship_id=f"mention:{doc}:{target}", relationship_type="TITLE_MENTION",
+                    source_document_id=doc, target_document_id=target,
+                    mention=dict(document_id=doc, page=page, exact_snippet=mention[0])))
         for match in _TOPIC.finditer(text):
             key = match[0].lower()
             if key.endswith(("cards", "payments", "transactions")):
@@ -102,7 +121,7 @@ def topic_links():
                 limited = True
                 break
             pairs.setdefault((a, b), []).append(dict(topic=topic, quotes=[sources[a], sources[b]]))
-    return {"limited": limited, "edges": [
+    return {"limited": limited or len(mentions) >= 500, "mentions": list(mentions.values()), "edges": [
         dict(relationship_id=f"topic:{a}:{b}", relationship_type="SHARED_TOPIC",
              source_document_id=a, target_document_id=b, matches=matches)
         for (a, b), matches in pairs.items()

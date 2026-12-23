@@ -185,7 +185,9 @@ def source_plan(question, filters, include_old, *, snapshot=None, catalog=None):
         if re.search(r"\b(?:compare|against|versus)\b", question, re.I):
             if re.search(r"\b(?:V-CIP|video-based)\b", clause, re.I):
                 focus += ["liveness", "spoof"]
-            if re.search(r"\b(?:awareness|scam|warnings?)\b", clause, re.I):
+            if re.search(r"\bkyc\s+(?:scam|warnings?)\b", clause, re.I):
+                focus += ["messages", "updation"]
+            if "kyc" not in clause.lower() and re.search(r"\b(?:awareness|scam|warnings?)\b", clause, re.I):
                 focus += ["OTP", "phishing"]
         planned.append(SubQuery(query=" ".join(dict.fromkeys(focus)), filters={"document_id": did},
                                 purpose="source", source_clause=clause, requires_supersession_check=bool(row)))
