@@ -84,9 +84,14 @@ def authority_summary(citations, ambiguous):
         if len(refs) > 1:
             label = label[:-1] + "ies" if label.endswith("policy") else label + "s"
         sources.append(f"{role} {label} {' '.join(refs)}")
-    answer = "Where both apply, the binding requirement governs over non-binding guidance.\nExamples only — " + " · ".join(sources)
+    answer = "The binding requirement governs where applicable.\nExamples — " + " over ".join(sources)
+    if set(groups) == {("binding", "master direction"), ("non-binding", "brochure")}:
+        directions = " ".join(groups["binding", "master direction"])
+        brochures = " ".join(groups["non-binding", "brochure"])
+        answer = (f"Where applicable, the binding requirement governs.\n"
+                  f"Master Direction {directions} prevails over non-binding brochure guidance {brochures}.")
     if ambiguous:
-        answer += "\nMultiple documents match. Specify the title and activity."
+        answer += "\nMultiple documents match."
     return answer
 
 
@@ -108,6 +113,28 @@ def synthesize(question, citations, preface):
                     preface = []
             return "\n\n".join([value + " " + " ".join(f"[E{i+1}]" for i in range(len(links))), *preface])
     lines = list(preface)
+    if (not lines and len(citations) == 2 and citations[0].document_id == citations[1].document_id
+            and all(c.document_status == "CURRENT" and c.binding_status == "binding" for c in citations)):
+        rule, detail = [" ".join(c.exact_snippet.split()) for c in citations]
+        limit = re.fullmatch(r"(Within [\w -]+ days) \| Zero liability (Within [\w -]+ days) \| "
+                             r"The transaction value or the amount mentioned in Table 1, whichever is lower", rule)
+        if limit and detail.startswith("Type of Account | Maximum liability (₹)"):
+            caps = re.findall(r"\| ([\d,]+)(?= •|$)", detail)
+            if 2 <= len(caps) <= 9 and len(caps) == detail.count("|") - 2 and len(set(caps)) == len(caps):
+                # One jump per maximum, retaining the full account table in each excerpt.
+                table = citations[1]
+                citations[1:] = [table.model_copy(update={"exact_snippet": cap}) for cap in caps]
+                values = ", ".join(f"₹{cap} [E{i}]" for i, cap in enumerate(caps, 2))
+                return (f"Zero liability {limit[1].lower()}. {limit[2]}, the lower of the transaction value "
+                        f"and the applicable Table 1 cap applies. [E1]\nAccount-specific caps — {values}.")
+        escalation = re.fullmatch(r"All complaints that are (.+?) by the bank’s internal grievance redress mechanism "
+                                  r"shall be auto escalated to the office of the IO for review;", rule)
+        if (escalation and "Internal Ombudsman" in citations[0].title
+                and "final decision to be communicated to the complainants" in detail
+                and detail.startswith("a) in case of complaints, for which ")):
+            return (f"Customer complaints {escalation[1]} internally must be automatically escalated to the "
+                    "Internal Ombudsman for review [E1] before communicating the final decision. [E2]")
+
     if len(citations) > 2 and re.search(r"\bfraud awareness\b", question, re.I):
         if all(c.binding_status == "non_binding_guidance" for c in citations[2:]):
             primary = synthesize(question, citations[:2], preface)
@@ -120,14 +147,16 @@ def synthesize(question, citations, preface):
                     and "Never share OTP / PIN / personal details" in primary):
                 # Keep the breach condition together with the reporting window.
                 rule = primary.split("For third-party breaches", 1)[1].split("[E1]", 1)[0]
-                primary = ("Binding rule · " + citations[0].title.split(" — ")[-1] +
-                           "\nFor third-party breaches" + rule + "[E1]\n\n" +
+                rule = rule.replace(" where neither the bank nor the customer is at fault, the customer has zero liability",
+                                    " without bank or customer fault — zero liability")
+                primary = ("Binding · " + citations[0].title.split(" — ")[-1] +
+                           "\nFor third-party breaches" + rule.rstrip() + " [E1]\n\n" +
                            citations[1].title.split(" — ")[0] + " · Non-binding guidance\n" +
                            "• Never share an OTP, PIN or personal details. [E2]")
             for i, c in enumerate(citations[2:], 3):
                 line = _render(c.exact_snippet)
                 if line.startswith("Fraudsters create a third-party phishing website which looks like an existing genuine website, such as"):
-                    line = "Phishing websites imitate legitimate sites."
+                    line = "Phishing websites mimic genuine sites."
                 if line == "By scanning such QR codes, customers may unknowingly authorise the fraudsters to withdraw money from their account.":
                     line = "Scanning a scam QR code may authorise a withdrawal."
                 risks.append(f"• {line} [E{i}]")
@@ -136,7 +165,7 @@ def synthesize(question, citations, preface):
             and re.search(r"\balign\b", question, re.I)):
         extra = _render(citations[2].exact_snippet)
         if extra.startswith("The terms and conditions for payment of credit card dues, including the minimum amount due, shall be stipulated"):
-            extra = "Credit card payment terms, including the minimum amount due, must prevent negative amortization."
+            extra = "Card terms (including minimum payments) must prevent negative amortization."
         return synthesize(question, citations[:2], []) + "\n\n" + extra + " [E3]"
     if not preface and len(citations) > 2 and len({c.document_id for c in citations}) == 1:
         # Reuse the policy + monitoring synthesis and attach the extra duties.
@@ -156,8 +185,9 @@ def synthesize(question, citations, preface):
                     r"\([ivx]+\) The application shall have components with (.+?) technology with high degree of accuracy, "
                     r"even though the ultimate responsibility of any customer identification rests with the bank\.", text)
                 if video:
-                    text = (f"The bank must identify the customer beyond doubt by live {video[1]} video "
-                            f"with highly accurate {video[2]}.")
+                    checks = video[2].replace(" as well as ", " and ")
+                    text = (f"Live {video[1]} requires highly accurate {checks}. "
+                            "Banks must verify identity beyond doubt.")
             elif c.binding_status == "non_binding_guidance":
                 # Condense lists of lures without making general precautions
                 # appear specific to the verification process.
@@ -165,17 +195,19 @@ def synthesize(question, citations, preface):
                 if lure:
                     offers = lure[1].replace("Know Your Customer (KYC) updation", "KYC updates")
                     text = f"Ignore prize claims promising {offers}."
+                    if "KYC" in question.upper() and "KYC updates" in offers:
+                        text = "Ignore KYC prize lures."
                 if text == "Never click on links sent through SMS / emails or reply to promotional SMS / emails.":
-                    text = "Never click SMS or email links or reply to promotional messages."
+                    text = "Never click SMS/email links or reply to promotions."
                 if text.startswith("Never share OTP / PIN / personal details, etc., in any form with anyone"):
                     if text.endswith("including your own friends and family members."):
-                        text = "Never share OTPs, PINs or personal details with anyone."
+                        text = "Never share OTPs, PINs or personal details."
                     else:
                         text = text.replace("OTP / PIN / personal details, etc., in any form", "your OTP, PIN or other personal details")
             role = {"binding": "Binding rule", "non_binding_guidance": "Guidance"}.get(c.binding_status, "Source")
             heading = role + " · " + c.title
             if c.binding_status == "non_binding_guidance" and c.title.startswith("RBI BE(A)WARE — "):
-                heading = "BE(A)WARE guidance"
+                heading = "BE(A)WARE advises"
             elif c.binding_status == "binding" and c.title.startswith("RBI Master Direction — ") and c.title.endswith("(KYC)"):
                 heading = "Binding KYC Master Direction"
             groups.setdefault(heading, []).append("• " + text + f" [E{i}]")
@@ -189,7 +221,7 @@ def synthesize(question, citations, preface):
                 break
             fields.append(field[1].lower().replace("fee/ charges", "fees/charges") + f" [E{i}]")
         else:
-            return synthesize(question, citations[:2], []) + "\nOther form fields include " + ", ".join(fields) + "."
+            return synthesize(question, citations[:2], []) + "\nFields include " + ", ".join(fields) + "."
     if len(citations) == 2 and not preface and citations[0].document_id == citations[1].document_id:
         first, second = [_render(c.exact_snippet) for c in citations]
         obligation = re.fullmatch(r"The (.+?) shall also include (.+)\.", first)
@@ -198,8 +230,8 @@ def synthesize(question, citations, preface):
             schedule = re.fullmatch(r"a computation sheet of (.+?) \((\w+)\), and the amortisation schedule of the loan over the loan tenor", obligation[2])
             scope_short = re.fullmatch(r"all new (.+? loans sanctioned on or after .+?), including fresh loans to existing customers, by a bank", scope[1])
             if schedule and scope_short and schedule[2].lower() in question.lower():
-                return (f"{obligation[1]} must include the {schedule[2]} calculation sheet and full loan amortization schedule. [E1]\n"
-                        f"Applies to new {scope_short[1]}, including new loans to existing customers. [E2]")
+                return (f"{obligation[1]} — {schedule[2]} calculation sheet and full loan amortization schedule required. [E1]\n"
+                        f"For new {scope_short[1]}, including existing customers. [E2]")
             return f"The {obligation[1]} must include {obligation[2]}. [E1]\n\nApplies to {scope[1]}. [E2]"
     if len(citations) == 2 and not preface:
         active, old = citations
@@ -216,7 +248,7 @@ def synthesize(question, citations, preface):
                     if rule[2] == "non-compliance of material terms and conditions of loan contract by the borrower":
                         return (f"For material loan-term breaches by borrowers, any {rule[1].lower()} must be treated as "
                                 f"{rule[3]}, not {rule[4]} added to the rate. [E1]\n"
-                                f"No capitalisation of {rule[5]}. [E1] Also prohibited previously [E2].")
+                                f"No capitalisation of {rule[5]}. [E1] (Superseded rule [E2])")
                     return (f"For {rule[2]}, any {rule[1].lower()} must be treated as {rule[3]}. "
                             f"Adding {rule[4]} to the interest rate is prohibited. [E1]\n"
                             f"No capitalisation of {rule[5]}. [E1] Also in the superseded rule [E2].")
@@ -242,9 +274,9 @@ def synthesize(question, citations, preface):
                 all(c.document_status == "CURRENT" for c in citations) and
                 re.fullmatch(r"Card-?issuers shall not capitalize i\.e\., levy interest or any other charges, on the unpaid taxes/levies/charges\.", a, re.I) and
                 re.fullmatch(r"There shall be no capitalisation of penal charges,? i\.e\., no further interest computed on such charges\.", b)):
-            return ("Both prohibit capitalisation, with different scopes.\n\n"
-                    "• Card issuers cannot levy interest or other charges on unpaid taxes, levies or charges. [E1]\n"
-                    "• Penal charges cannot accrue further interest. [E2]")
+            return ("Both prohibit compounding.\n"
+                    "• Cards — no interest or other charges on unpaid taxes, levies or charges. [E1]\n"
+                    "• No interest on penal charges. [E2]")
     multiple = len({c.document_id for c in citations}) > 1
     for i, c in enumerate(citations, 1):
         text = _render(c.exact_snippet)
@@ -254,12 +286,13 @@ def synthesize(question, citations, preface):
             if assessment:
                 year = re.search(r"\b\d{4}-\d{2}\b", c.title)
                 period = year[0] + " " if year else ""
-                lines.append(f"{period}assessment — {assessment[1]} warrant {assessment[2]} monetary policy and vigilance over global conditions. [E{i}]")
+                lines.append(f"{period}assessment — {assessment[1]} warrant {assessment[2]} monetary policy and global vigilance. [E{i}]")
                 continue
         if getattr(c, "source_type", None) == "annual_report":
             trend = re.fullmatch(r"Headline inflation moderated to an average of ([\d.]+) per cent during (\d{4}-\d{2}) from ([\d.]+) per cent in the previous year", text)
             if trend:
-                text = f"Headline inflation moderated in {trend[2]} ({trend[3]}% to {trend[1]}% on average)."
+                lines.append(f"Headline inflation moderated in {trend[2]} (average {trend[3]}% → {trend[1]}%). [E{i}]")
+                continue
         if text.endswith(","):
             text = text[:-1]+"."
         if "shall be treated as" in text and not re.search(r"\b(unless|except|provided)\b", text, re.I):
@@ -290,6 +323,15 @@ def synthesize(question, citations, preface):
                     f"the customer has zero liability if reported {breach[1].lower()}.")
         if text and text[-1].isalpha() and not _URL.search(text):
             text += "."
+        if multiple and preface and re.search(r"\b(?:prevails?|supersed\w*)\b", question, re.I):
+            start = re.fullmatch(r".+? \d+\. A bank shall adhere to the following instructions for charging (.+?) in respect of all the (fresh loans availed from .+?) onwards\.", text)
+            if start and c.document_status == "CURRENT":
+                lines.append(f"Current {start[1]} rule applies to {start[2]}. [E{i}]")
+                continue
+            old = re.fullmatch(r"These instructions shall come into effect from (.+?)\.", text)
+            if old and c.document_status == "SUPERSEDED":
+                lines.append(f"Superseded instruction — original commencement {old[1]}. [E{i}]")
+                continue
         if c.document_status == "SUPERSEDED" and re.search(r"\b(?:come into effect|take effect)\b", text, re.I):
             text = "Original commencement wording — " + text
 
@@ -424,6 +466,8 @@ def focus_quotes(question, citations):
                 span = field[1]
         if line.startswith("A bank shall require its service provider") and line.endswith("business continuity and recovery procedures."):
             span = "business continuity and recovery procedures"
+        if line.startswith("a) in case of complaints, for which ") and "final decision to be communicated to the complainants" in line:
+            span = "final decision to be communicated to the complainants"
         if span and span != line:
             # Keep an explanatory gloss when the question asks about its
             # mechanism, including computation of an additional charge.
@@ -477,15 +521,20 @@ def definition_schedule(question, citations):
         if label == "letter":
             label = item.split(" containing")[0]
         anchors.append((item, label))
-    lines = ["Officially valid documents (OVDs)"]
+    lines = ["OVDs include"]
     refs = []
     for item, label in anchors:
         refs.append(definition.model_copy(update={"exact_snippet": label, "claim_supported": item}))
-        lines.append("• " + " ".join(item.split()) + f" [E{len(refs)}]")
-    lines.append("\nPeriodic KYC updation by risk category, " + origin)
+        display = " ".join(item.split()).removeprefix("the ")
+        display = display.replace("Voter's Identity Card issued by the Election Commission of India", "Voter ID issued by the Election Commission of India")
+        display = display.replace("letter issued by the National Population Register containing details of name and address", "NPR letter with name and address")
+        display = display.replace("job card issued by NREGA duly signed by an officer of the State Government", "NREGA job card signed by a state government officer")
+        lines.append("• " + display + f" [E{len(refs)}]")
+    lines.append("\nPeriodic updation by risk category from account opening or last KYC updation")
     for m in matches:
         refs.append(schedule.model_copy(update={"exact_snippet": m[2], "claim_supported": m[0]}))
         cadence = " ".join(m[0].split()).split(" for ")[0]
         cadence = re.sub(r"\b(two|eight|ten) years\b", lambda x: {"two": "2", "eight": "8", "ten": "10"}[x[1]] + " years", cadence)
+        cadence = cadence.replace("at least once in every", "at least once every").removeprefix("once in ")
         lines.append(f"• {m[3].capitalize()} — {cadence} [E{len(refs)}]")
     return "\n".join(lines), refs

@@ -157,7 +157,7 @@ def current_index(documents=None):
             collection = db[Collections.CHUNKS]
             if collection.count_documents(predicate, limit=_MAX_ROWS + 1) > _MAX_ROWS:
                 return None
-            rows = list(collection.find(predicate, {**_CHUNK_PROJECTION, "embedding": 1}))
+            rows = list(collection.find(predicate, {**_CHUNK_PROJECTION, "embedding": 1}).batch_size(1000))
             _cached = key, monotonic(), LocalIndex(rows)
         index = _cached[2]
     return index

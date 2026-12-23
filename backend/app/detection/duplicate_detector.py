@@ -22,7 +22,6 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
-from rapidfuzz import fuzz
 
 from app.database import Collections, get_sync_db
 from app.utils.hashing import normalize_text
@@ -48,6 +47,7 @@ def _cosine_similarity(a: List[float], b: List[float]) -> float:
 
 
 def _text_similarity(a: str, b: str) -> float:
+    from rapidfuzz import fuzz
     return fuzz.token_set_ratio(normalize_text(a), normalize_text(b)) / 100.0
 
 

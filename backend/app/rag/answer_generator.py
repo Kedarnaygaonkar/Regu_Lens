@@ -35,6 +35,7 @@ from app.models.query import (
 )
 from app.retrieval.local_index import current_index
 from app.retrieval.hybrid_retriever import document_catalog
+from app.rag.verified import verified, restore
 from app.rag.facets import additional_evidence
 from app.rag.authority import authority_examples
 from app.rag.synthesis import authority_summary, synthesize, focus_quotes, definition_schedule
@@ -1251,7 +1252,7 @@ class AnswerGenerator:
                 if (gen_mode == "local_extractive" and not examples and not base_filters
                         and not historic and not VERSION.search(request.question)
                         and not any(c.get("as_of") for c in cited_chunks)
-                        and re.search(r"\b(scams?|warnings?|governance|oversight|controls|align|outlook|disclosure|fraud awareness)\b", request.question, re.I)):
+                        and re.search(r"\b(scams?|warnings?|governance|oversight|controls|align|outlook|disclosure|liability|complaints|fraud awareness)\b", request.question, re.I)):
                     # Enrich only after the primary evidence has passed the ordinary
                     # relevance, scope and abstention gates.
                     for row, quote in additional_evidence(request.question, tuple(citations), index_provider, catalog):
@@ -1266,6 +1267,7 @@ class AnswerGenerator:
                             ranked_chunks[:] = [(s, c) for s, c in ranked_chunks if c["chunk_id"] != row["chunk_id"]]
                             ranked_chunks.insert(len(citations) - 1, (extra[0].confidence, row))
                             ordered_chunks = [c for _, c in ranked_chunks]
+                locked = [(c.model_copy(), c.text_excerpt) for c in citations]
                 if examples and not cutoff:
                     parsed = {"answer": authority_summary(citations, examples[0]["_ambiguous"])}
                 else:
@@ -1279,6 +1281,9 @@ class AnswerGenerator:
                         parsed["answer"], citations = details
                     else:
                         focus_quotes(request.question, citations)
+                if not verified(parsed["answer"], citations, locked, lines):
+                    parsed["answer"], citations = restore(locked, lines)
+                    status = AnswerStatus.REVIEW_REQUIRED
             else:
                 for i, c in enumerate(citations, 1):
                     day = by_id[c.chunk_id].get("as_of")

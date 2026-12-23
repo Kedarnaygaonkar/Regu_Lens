@@ -751,3 +751,41 @@ def test_corpus_token_reuse_preserves_query_tokenization():
     text = "KYC updates in 2024-25, KYC and risk"
     assert source_tokens("Policy", text) == tuple(tokenize_query("Policy " + text))
     assert source_tokens("Policy", text) is source_tokens("Policy", text)
+
+
+def test_verify_post_synthesis_source_identity_and_numbers():
+    from app.models.query import Citation
+    from app.rag.verified import verified, restore
+
+    def example(key, text):
+        return Citation(document_id=key, chunk_id=key, title="Rule", page=1,
+                        exact_snippet=text, text_excerpt=text, claim_supported=text)
+    a, b = example("a", "Every two years"), example("b", "Every 10 years")
+    locked = [(c.model_copy(), c.text_excerpt) for c in (a, b)]
+    good = "Every 2 years [E1]\nEvery 10 years [E2]"
+    assert verified(good, [a, b], locked)
+    assert not verified(good.replace("2 years", "10 years"), [a, b], locked)
+    assert not verified(good.replace("[E1]", "[E3]"), [a, b], locked)
+    assert not verified(good, [a, b.model_copy(update={"page": 3})], locked)
+    a.exact_snippet = "Never"
+    assert not verified(good, [a, b], locked)
+    text, refs = restore(locked, ["Review required"])
+    assert "Never" not in text and refs[0].exact_snippet == "Every two years"
+
+
+def test_liability_followup_preserves_full_table_and_distinct_caps():
+    from app.models.query import Citation
+    from app.rag.synthesis import synthesize
+    from app.rag.verified import verified
+
+    def example(key, text):
+        return Citation(document_id="bank", chunk_id=key, title="Rule", page=1,
+                        binding_status="binding", document_status="CURRENT",
+                        exact_snippet=text, text_excerpt=text, claim_supported=text)
+    rows = [example("rule", "Within three working days | Zero liability Within four to seven working days | The transaction value or the amount mentioned in Table 1, whichever is lower"),
+            example("table", "Type of Account | Maximum liability (₹) --- | --- • Savings | 2,000 • Other | 7,500")]
+    locked = [(c.model_copy(), c.text_excerpt) for c in rows]
+    answer = synthesize("Customer liability?", rows, [])
+    assert verified(answer, rows, locked)
+    assert "lower" in answer and "₹7,500" in answer
+    assert rows[1].exact_snippet == "2,000" and "Other" in rows[1].text_excerpt

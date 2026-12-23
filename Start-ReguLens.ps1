@@ -26,9 +26,13 @@ function Start-ReguLensService($Name, $Port, $Directory, $Exe, $Arguments) {
         throw "Port $Port is occupied by another service."
     }
     $process = Start-Process -FilePath $Exe -WorkingDirectory $Directory -ArgumentList $Arguments -WindowStyle Hidden -PassThru -RedirectStandardOutput "$runtime\$Name.out" -RedirectStandardError "$runtime\$Name.err"
-    for ($attempt = 0; $attempt -lt 45; $attempt++) {
-        Start-Sleep -Seconds 1
+    $timer = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($timer.Elapsed.TotalSeconds -lt 45) {
+        Start-Sleep -Milliseconds 100
         if ($process.HasExited) { throw "$Name exited. Check $runtime\$Name.err" }
+        # Avoid repeated CIM queries while the server is still importing modules.
+        $ports = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+        if ($Port -notin $ports.Port) { continue }
         $listen = Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
         if ($listen) {
             # Python's Windows environment launcher can create a child interpreter.
