@@ -77,20 +77,28 @@ class LocalIndex:
         # Reuse document weights for frequent terms within this exact eligibility
         # group. Never cache a question, ranking, or result. Unrecognised tokens
         # bypass the cache, which is discarded with the index revision.
+        dense = 180 <= len(members) and len(self.rows) <= 3000
+
         def weights(term):
             posting = self.postings[term]
             matching = posting.keys() & members
             idf = log(1 + (len(members) - len(matching) + .5) / (len(matching) + .5))
+            if dense:
+                # Keep the same float64 arithmetic and stable row-order ties.
+                values = np.zeros(len(self.rows))
+                for i in matching:
+                    values[i] = idf * posting[i] * 2.5 / (posting[i] + factors[i])
+                return values
             return tuple((i, idf * posting[i] * 2.5 / (posting[i] + factors[i])) for i in matching)
 
         weighted = lru_cache(maxsize=128)(weights) if len(self.rows) <= 3000 else weights
-        return members, weighted, vector_rows
+        return members, weighted, vector_rows, dense
 
     def lookup(self, eligible, query, embedding, k, keyword, *, for_fusion=False):
         # Scoring owns a top-level copy. Fusion detaches nested data for its
         # finalists, while standalone lookup must return a fully detached row.
         copy_row = dict if for_fusion else _copy_value
-        members, weighted, subset = self.group(frozenset(eligible))
+        members, weighted, subset, dense = self.group(frozenset(eligible))
         count = len(members)
         if not count:
             return [], []
@@ -110,7 +118,35 @@ class LocalIndex:
                         if len(vectors) == k:
                             break
         terms = set(tokenize_query(query)) if keyword else set()
-        if terms:
+        if terms and dense:
+            scores = np.zeros(len(self.rows))
+            hits = np.zeros(len(self.rows), dtype=np.int32)
+            boosted = set()
+            for term in sorted(terms):
+                if term in self.postings:
+                    contribution = weighted(term)
+                    scores += contribution
+                    hits += contribution > 0
+                    boosted.update(self.heading_hits(term))
+                else:
+                    boosted.update(self._matching_headings(term))
+            scores *= .5 + .5 * hits / len(terms)
+            phrase = query.strip().lower()
+            if len(phrase) > 5:
+                for i in np.flatnonzero(hits):
+                    if phrase in self.text_lower[i]:
+                        scores[i] *= 1.35
+            if boosted:
+                scores[list(boosted)] *= 1.2
+            for pos in np.argsort(-scores, kind="stable")[:k]:
+                i = int(pos)
+                if not hits[i]:
+                    break
+                candidate = copy_row(self.rows[i])
+                candidate["keyword_score"] = float(scores[i])
+                candidate["token_coverage"] = int(hits[i]) / len(terms)
+                words.append(candidate)
+        elif terms:
             scores, hits = defaultdict(float), defaultdict(int)
             for term in sorted(terms):
                 if term not in self.postings:

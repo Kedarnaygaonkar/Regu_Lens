@@ -595,7 +595,10 @@ def _focused_extracts(question, ranked, threshold, notes):
     modal = re.search(r"\b(mandatory|compulsory|required|necessary|permitted|prohibited|allowed)\b", question, re.I)
     clauses, focuses = {}, {}
     subjects = required.copy()
-    frequency = Counter(t for _, c in ranked[:12] for t in _passages(c["text"])[2])
+    # Only passage hits need document frequencies. Avoid constructing a
+    # vocabulary-wide Counter for every source clause.
+    vocabulary = [_passages(c["text"])[2] for _, c in ranked[:12]]
+    frequency = {}
     for score, chunk in ranked[:12]:
         if score < threshold:
             continue
@@ -700,6 +703,9 @@ def _focused_extracts(question, ranked, threshold, notes):
             if not hits and not named and not is_url:
                 continue
             bigrams = len(pairs.intersection(consecutive))
+            for t in hits:
+                if t not in frequency:
+                    frequency[t] = sum(t in terms for terms in vocabulary)
             merit = sum(1.1 + 2.5 / max(1, frequency[t]) for t in hits) + 1.2*bigrams + score + len(named)
             if chunk.get("_focus"):
                 merit += 1.2

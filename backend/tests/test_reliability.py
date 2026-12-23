@@ -796,3 +796,19 @@ def test_deadline_origin_is_specific_to_the_requested_event():
     question = "How long from date of issuance?"
     assert _clock_origin(question, "30 days from the date of issuance.")
     assert not _clock_origin(question, "Seven days from the date of seeking consent.")
+
+
+def test_dense_search_preserves_sparse_order_and_eligibility():
+    from app.retrieval.local_index import LocalIndex
+    rows = [dict(document_id="eligible", chunk_id=i, section_title="card fees" if i % 3 else "cards",
+                 text="card fees policy" if i % 2 else "card use") for i in range(180)]
+    rows.append(dict(document_id="excluded", chunk_id=180, text="card fees policy"))
+    dense = LocalIndex(rows)
+    sparse = LocalIndex(rows[:179])
+    for question in ["card fees", "card fees zzz", "missing"]:
+        def lookup(index):
+            return index.lookup(["eligible"], question, [], 25, True)[1]
+        a, b = lookup(dense), lookup(sparse)
+        assert [(x["chunk_id"], x["token_coverage"]) for x in a] == [
+            (x["chunk_id"], x["token_coverage"]) for x in b]
+        assert all(x["document_id"] == "eligible" for x in a)
