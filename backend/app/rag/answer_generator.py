@@ -567,8 +567,10 @@ def _focused_extracts(question, ranked, threshold, notes):
     disclosure = re.search(r"\b(disclosures?|details|include|contents)\b", question, re.I)
     schedule = disclosure and re.search(r"\bschedule\b", question, re.I)
     financial_comparison = re.search(r"\balign\b", question, re.I) and re.search(r"\binterest\b", question, re.I)
-    verification = comparing and re.search(r"\b(?:live|video|liveness|v-cip)\b", question, re.I)
     awareness = comparing and re.search(r"\b(?:awareness|scams?|warnings?)\b", question, re.I)
+    # The acronym alone also occurs in age-limit and retention questions.
+    verification = comparing and (re.search(r"\b(?:live|video|liveness)\b", question, re.I)
+                                  or (awareness and re.search(r"\bv-cip\b", question, re.I)))
     governance = bool(re.search(r"\b(governance|oversight|controls)\b", question, re.I)) and not re.search(r"\b(?:list|criteria|elements|include|contents)\b", question, re.I)
     role_query = bool(re.search(r"\b(role|responsibilities|duties)\b", question, re.I))
     if re.search(r"\btable\b", question, re.I) and not any(c.get("_focus") for _, c in ranked[:12]):
