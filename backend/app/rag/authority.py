@@ -121,10 +121,13 @@ def authority_examples(question, filters, snapshot, index_provider, catalog=None
         return []
     # Prefer a pair that shares concrete subject vocabulary. A shared subject
     # does not establish a conflict or a formal version relationship.
+    # The same rule can participate in hundreds of comparisons.
+    direct_rules = {b[1]: not re.search(r"\b(?:there|which) shall not\b", b[1], re.I) for b in rules}
+
     def rank(pair):
         a, b = pair
         shared = a[2] & b[2]
-        direct = not re.search(r"\b(?:there|which) shall not\b", b[1], re.I)
+        direct = direct_rules[b[1]]
         return (len(shared), direct, sum(map(len, shared)), -len(a[1])-len(b[1]))
     # Show at most one illustration per source related to the main example.
     primary = max(_candidate_pairs(advice, rules), key=rank)

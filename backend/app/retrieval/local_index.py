@@ -32,6 +32,9 @@ class LocalIndex:
         self.rows = rows
         self.text_lower = [(row.get("text") or "").lower() for row in rows]
         self.heading_lower = [(row.get("section_title") or "").lower() for row in rows]
+        # Cache only terms from the corpus. Unknown query fragments still use
+        # exact substring matching without retaining them after the lookup.
+        self.heading_hits = lru_cache(maxsize=512)(self._matching_headings)
         self.postings = defaultdict(dict)
         self.lengths = []
         self.documents = defaultdict(set)
@@ -56,6 +59,9 @@ class LocalIndex:
         # Store only document-side features, bounded per index generation.
         # Restrict caching to modest libraries and avoid holding old indexes.
         self.group = lru_cache(maxsize=12)(self._group) if len(rows) <= 3000 else self._group
+
+    def _matching_headings(self, term):
+        return frozenset(i for i, heading in enumerate(self.heading_lower) if term in heading)
 
     def _group(self, eligible):
         members = set()
@@ -113,15 +119,20 @@ class LocalIndex:
                     scores[i] += contribution
                     hits[i] += 1
             phrase = query.strip().lower()
-            boosts = {"": 1.0}
+            boosted = set()
+            unknown = []
+            for term in terms:
+                if term in self.postings:
+                    boosted.update(self.heading_hits(term))
+                else:
+                    unknown.append(term)
+            total = len(terms)
             for i in scores:
-                scores[i] *= .5 + .5 * hits[i] / len(terms)
+                scores[i] *= .5 + .5 * hits[i] / total
                 if len(phrase) > 5 and phrase in self.text_lower[i]:
                     scores[i] *= 1.35
-                heading = self.heading_lower[i]
-                if heading not in boosts:
-                    boosts[heading] = 1.2 if any(t in heading for t in terms) else 1.0
-                scores[i] *= boosts[heading]
+                if i in boosted or (unknown and any(t in self.heading_lower[i] for t in unknown)):
+                    scores[i] *= 1.2
             for i in sorted(scores, key=lambda n: (-scores[n], n))[:k]:
                 candidate = copy_row(self.rows[i])
                 candidate["keyword_score"] = scores[i]

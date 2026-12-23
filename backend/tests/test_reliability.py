@@ -717,3 +717,16 @@ def test_authority_summary_preserves_ambiguity_and_all_references():
     answer = authority_summary([rule, guidance, rule], True)
     assert "Multiple documents" in answer and "binding policies" in answer
     assert all(answer.count(f"[E{i}]") == 1 for i in range(1,4))
+
+
+def test_heading_boost_preserves_substrings_and_scope():
+    from app.retrieval.local_index import LocalIndex
+    index = LocalIndex([dict(chunk_id=str(i), document_id=str(i), text="bank filing",
+                             section_title=heading)
+                        for i, heading in enumerate(["Outside", "Foreclosure"])])
+    for _ in range(2):
+        _, hits = index.lookup(["0", "1"], "bank forecl", [], 2, True)
+        assert hits[0]["chunk_id"] == "1"
+        assert hits[0]["keyword_score"] == pytest.approx(1.2 * hits[1]["keyword_score"])
+    assert index.heading_hits.cache_info().currsize == 1
+    assert index.lookup(["0"], "bank forecl", [], 2, True)[1][0]["chunk_id"] == "0"
