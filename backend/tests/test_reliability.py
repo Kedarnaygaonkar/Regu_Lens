@@ -789,3 +789,10 @@ def test_liability_followup_preserves_full_table_and_distinct_caps():
     assert verified(answer, rows, locked)
     assert "lower" in answer and "₹7,500" in answer
     assert rows[1].exact_snippet == "2,000" and "Other" in rows[1].text_excerpt
+
+
+def test_deadline_origin_is_specific_to_the_requested_event():
+    from app.rag.answer_generator import _clock_origin
+    question = "How long from date of issuance?"
+    assert _clock_origin(question, "30 days from the date of issuance.")
+    assert not _clock_origin(question, "Seven days from the date of seeking consent.")

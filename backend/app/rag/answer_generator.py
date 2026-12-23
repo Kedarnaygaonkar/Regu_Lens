@@ -558,6 +558,18 @@ def _subject_words(part):
     return words | {w[:-1] for w in words if w.endswith("s")}
 
 
+_CLOCK_SOURCE = re.compile(r"\bdate of (?:the )?([a-z]+)\b", re.I)
+
+
+def _clock_origin(clause, passage):
+    """Distinguish the event starting a clock from a later response deadline."""
+    origin = _CLOCK_SOURCE.search(clause)
+    if not origin:
+        return False
+    event = origin[1].lower()
+    return any(m[1].lower() == event for m in _CLOCK_SOURCE.finditer(passage))
+
+
 def _focused_extracts(question, ranked, threshold, notes):
     """Select concise extracts and cover requested sources before redundant hits."""
     required = set(_missing_terms(question, []))
@@ -716,6 +728,8 @@ def _focused_extracts(question, ranked, threshold, notes):
                 # A generic time unit or record reference alone cannot justify
                 # a strong deadline boost for a detailed multi-term request.
                 merit += temporal if len(hits) >= 2 or len(wanted) < 3 else temporal * .25
+                if timed and "date of" in clause.lower() and _has_period(part) and _clock_origin(clause, part):
+                    merit += 7
                 if retain:
                     if re.search(r"\b(at least|not less than|maintain|retain\w*|preserv\w*|tenure)\b", part, re.I):
                         merit += 2.5 if _has_period(part) else 0
@@ -1106,6 +1120,9 @@ class AnswerGenerator:
                     score, row = pair
                     if (score >= min_score and row.get("_focus") and _has_period(row["text"])
                             and _TIME_QUESTION.search(row.get("_clause") or request.question)):
+                        clause = row.get("_clause") or request.question
+                        if "date of" in clause.lower() and _clock_origin(clause, row["text"]):
+                            return score + 0.46
                         return score + 0.23
                     return score
                 ranked_chunks.sort(key=timing_priority, reverse=True)
