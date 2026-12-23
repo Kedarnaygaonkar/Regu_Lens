@@ -81,6 +81,8 @@ class LocalIndex:
         return members, weighted, vector_rows
 
     def lookup(self, eligible, query, embedding, k, keyword, *, for_fusion=False):
+        # Scoring owns a top-level copy. Fusion detaches nested data for its
+        # finalists, while standalone lookup must return a fully detached row.
         copy_row = dict if for_fusion else _copy_value
         members, weighted, subset = self.group(frozenset(eligible))
         count = len(members)
@@ -96,7 +98,9 @@ class LocalIndex:
                 for pos in np.argsort(-similarities, kind="stable"):
                     i = int(ids[pos])
                     if i in members:
-                        vectors.append(dict(copy_row(self.rows[i]), vector_score=float(similarities[pos])))
+                        candidate = copy_row(self.rows[i])
+                        candidate["vector_score"] = float(similarities[pos])
+                        vectors.append(candidate)
                         if len(vectors) == k:
                             break
         terms = set(tokenize_query(query)) if keyword else set()
@@ -119,8 +123,10 @@ class LocalIndex:
                     boosts[heading] = 1.2 if any(t in heading for t in terms) else 1.0
                 scores[i] *= boosts[heading]
             for i in sorted(scores, key=lambda n: (-scores[n], n))[:k]:
-                words.append(dict(copy_row(self.rows[i]), keyword_score=scores[i],
-                                  token_coverage=hits[i] / len(terms)))
+                candidate = copy_row(self.rows[i])
+                candidate["keyword_score"] = scores[i]
+                candidate["token_coverage"] = hits[i] / len(terms)
+                words.append(candidate)
         return vectors, words
 
 

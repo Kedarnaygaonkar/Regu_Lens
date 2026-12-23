@@ -55,14 +55,14 @@ def _short_duty(text):
         r"The outsourcing of any activity by a bank does not diminish its obligations, and those of its "
         r"(.+?), who have the ultimate responsibility for the outsourced activity\.", text)
     if accountability:
-        return (f"The bank retains its obligations. Its {accountability[1]} retain ultimate "
-                "responsibility for the outsourced activity.")
+        return (f"The bank remains accountable. Its {accountability[1]} retain ultimate "
+                "responsibility for outsourced activities.")
     diligence = re.fullmatch(
         r"A bank shall perform appropriate due diligence while (.+?) an outsourcing arrangement, "
         r"to assess the capability of the service provider to comply with obligations in the outsourcing agreement on an ongoing basis\.", text)
     if diligence:
-        return (f"When {diligence[1]} an outsourcing arrangement, the bank must conduct due diligence "
-                "on the provider’s ability to meet its continuing obligations.")
+        return (f"When {diligence[1]} an outsourcing arrangement, assess the provider’s "
+                "ability to meet ongoing obligations through due diligence.")
     return text
 
 
@@ -102,9 +102,9 @@ def synthesize(question, citations, preface):
                 # appear specific to the verification process.
                 lure = re.fullmatch(r"Never respond to messages offering / promising (.+?) to receive prize money from (.+?) etc\.", text)
                 if lure:
-                    text = f"Never respond to prize-money messages promising {lure[1]}."
+                    text = f"Never respond to messages promising {lure[1]} to claim a prize."
                 if text.startswith("Never share OTP / PIN / personal details, etc., in any form with anyone"):
-                    text = text.replace(" / ", ", ").replace(", etc., in any form", "")
+                    text = text.replace("OTP / PIN / personal details, etc., in any form", "your OTP, PIN or other personal details")
             role = {"binding": "Binding rule", "non_binding_guidance": "Guidance"}.get(c.binding_status, "Source")
             heading = role + " · " + c.title
             groups.setdefault(heading, []).append("• " + text + f" [E{i}]")
@@ -139,8 +139,8 @@ def synthesize(question, citations, preface):
             controls = re.fullmatch(r"A bank shall have in place (a management structure to .+?) and shall ensure that (.+) contain provisions to address the same\.", a)
             policy = re.fullmatch(r"A bank intending to outsource any of its financial services shall put in place (a comprehensive outsourcing policy, approved by its Board)\.?", b)
             if controls and policy:
-                return (f"Banks outsourcing financial services must maintain {policy[1]}. [E2]\n\n"
-                        f"They must have {controls[1]} and include those controls in {controls[2].replace('its service provider', 'their service provider')}. [E1]")
+                return (f"A bank outsourcing financial services must maintain {policy[1]}. [E2]\n\n"
+                        f"It must have {controls[1]} and include those controls in {controls[2]}. [E1]")
         if (re.search(r"\balign\b", question, re.I) and
                 all(c.document_status == "CURRENT" for c in citations) and
                 re.fullmatch(r"Card-?issuers shall not capitalize i\.e\., levy interest or any other charges, on the unpaid taxes/levies/charges\.", a, re.I) and

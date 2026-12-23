@@ -549,6 +549,14 @@ def _matching_table_rows(question, ranked, threshold):
     return None
 
 
+@lru_cache(maxsize=4096)
+def _subject_words(part):
+    # Source vocabulary only. Keep both singular and literal tokens to match
+    # the optional plural suffix used by the subject guard.
+    words = set(re.findall(r"\w+", part.lower()))
+    return words | {w[:-1] for w in words if w.endswith("s")}
+
+
 def _focused_extracts(question, ranked, threshold, notes):
     """Select concise extracts and cover requested sources before redundant hits."""
     required = set(_missing_terms(question, []))
@@ -571,7 +579,7 @@ def _focused_extracts(question, ranked, threshold, notes):
 
     modal = re.search(r"\b(mandatory|compulsory|required|necessary|permitted|prohibited|allowed)\b", question, re.I)
     clauses, focuses = {}, {}
-    subjects = {t: re.compile(r"\b"+re.escape(t)+r"s?\b", re.I) for t in required}
+    subjects = frozenset(required)
     frequency = Counter(t for _, c in ranked[:12] for t in _passages(c["text"])[2])
     for score, chunk in ranked[:12]:
         if score < threshold:
@@ -672,7 +680,7 @@ def _focused_extracts(question, ranked, threshold, notes):
                     part = _extract_best_snippet(part, sorted(wanted), 460, required)
             terms, consecutive = _passage_terms(part)
             hits = terms & wanted
-            named = {t for t, pattern in subjects.items() if pattern.search(part)}
+            named = subjects.intersection(_subject_words(part)) if subjects else set()
             is_url = contacts and _WEB_ADDRESS.search(part)
             if not hits and not named and not is_url:
                 continue
