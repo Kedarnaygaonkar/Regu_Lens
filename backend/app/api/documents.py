@@ -10,6 +10,8 @@ POST /documents/{id}/relationships
 from __future__ import annotations
 
 import os
+import re
+from urllib.parse import urlsplit
 import shutil
 import tempfile
 from datetime import datetime
@@ -30,6 +32,8 @@ from app.models.document import (
     infer_source_and_binding,
 )
 from app.models.relationship import DocumentRelationshipCreate
+
+from app.detection.supersession_engine import version_snapshot
 
 router = APIRouter(prefix="/documents", tags=["Documents"])
 
@@ -59,24 +63,32 @@ async def upload_document(
             detail=f"Unsupported file type '{ext}'. Allowed: {sorted(ALLOWED_EXTENSIONS)}",
         )
 
+    if source_url:
+        try:
+            url = urlsplit(source_url)
+            valid = url.scheme in {"http", "https"} and url.hostname and not url.username and not url.password
+        except ValueError:
+            valid = False
+        if not valid:
+            raise HTTPException(422, "Expected an HTTP or HTTPS source URL")
     tmp_path = None
     try:
         with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as tmp:
-            shutil.copyfileobj(file.file, tmp)
             tmp_path = tmp.name
+            shutil.copyfileobj(file.file, tmp)
 
         pub_dt = None
         eff_dt = None
         if publication_date:
             try:
                 pub_dt = datetime.fromisoformat(publication_date)
-            except ValueError:
-                pass
+            except ValueError as exc:
+                raise HTTPException(422, "Invalid ISO date") from exc
         if effective_date:
             try:
                 eff_dt = datetime.fromisoformat(effective_date)
-            except ValueError:
-                pass
+            except ValueError as exc:
+                raise HTTPException(422, "Invalid ISO date") from exc
 
         resolved_source, resolved_binding = infer_source_and_binding(
             document_type, source_type, binding_status
@@ -105,7 +117,7 @@ async def upload_document(
         )
 
         if result.errors:
-            raise HTTPException(status_code=500, detail=f"Ingestion errors: {result.errors}")
+            raise HTTPException(status_code=500, detail="Document ingestion failed. Check the file and server logs.")
 
         return result.to_dict()
     finally:
@@ -124,12 +136,13 @@ def list_documents(
     limit: int = Query(50, ge=1, le=200),
 ):
     """List documents with optional filtering and section/chunk counts."""
+    version_snapshot()
     db = get_sync_db()
     filter_doc: Dict[str, Any] = {}
     if status:
         filter_doc["status"] = status.upper()
     if issuer:
-        filter_doc["issuer"] = {"$regex": issuer, "$options": "i"}
+        filter_doc["issuer"] = {"$regex": re.escape(issuer), "$options": "i"}
     if document_type:
         filter_doc["document_type"] = document_type.upper()
     if source_type:
@@ -139,7 +152,7 @@ def list_documents(
 
     docs = list(
         db[Collections.DOCUMENTS]
-        .find(filter_doc, {"_id": 0})
+        .find(filter_doc, {"_id": 0, "file_path": 0})
         .sort("created_at", -1)
         .skip(skip)
         .limit(limit)
@@ -157,7 +170,8 @@ def list_documents(
 @router.get("/{document_id}", summary="Get document details")
 def get_document(document_id: str):
     db = get_sync_db()
-    doc = db[Collections.DOCUMENTS].find_one({"document_id": document_id}, {"_id": 0})
+    version_snapshot()
+    doc = db[Collections.DOCUMENTS].find_one({"document_id": document_id}, {"_id": 0, "file_path": 0})
     if not doc:
         raise HTTPException(status_code=404, detail=f"Document {document_id} not found")
 
@@ -204,4 +218,4 @@ def add_document_relationship(document_id: str, rel: DocumentRelationshipCreate)
         )
         return created.model_dump()
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=422, detail=str(e))

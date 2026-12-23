@@ -76,35 +76,22 @@ def _deduplicate_results(results: List[Dict]) -> List[Dict]:
     return list(seen_hashes.values())
 
 
-def _enrich_with_document_info(results: List[Dict]) -> List[Dict]:
-    """Attach canonical RBI document metadata to each chunk."""
+def document_catalog(ids=None, *, with_versions=False):
+    """Fetch only public source fields for reuse across a single search request."""
+    query = {} if ids is None else {"document_id": {"$in": list(ids)}}
+    fields = ("document_id", "title", "doc_title", "issuer", "status", "publication_date",
+              "effective_date", "document_type", "source_type", "binding_status", "version", "source_url")
+    if with_versions:
+        fields += ("base_status", "index_pending", "supersedes_document_id", "search_revision", "updated_at", "_id")
+    projection = {"_id": 0, **dict.fromkeys(fields, 1)}
+    return {d["document_id"]: d for d in get_sync_db()[Collections.DOCUMENTS].find(query, projection)}
+
+
+def _enrich_with_document_info(results: List[Dict], catalog=None) -> List[Dict]:
+    """Attach canonical document metadata to each chunk."""
     if not results:
         return []
-    db = get_sync_db()
-    docs_col = db[Collections.DOCUMENTS]
-
-    doc_ids = list({r.get("document_id") for r in results if r.get("document_id")})
-    docs = {
-        d["document_id"]: d
-        for d in docs_col.find(
-            {"document_id": {"$in": doc_ids}},
-            {
-                "_id": 0,
-                "document_id": 1,
-                "title": 1,
-                "doc_title": 1,
-                "issuer": 1,
-                "status": 1,
-                "publication_date": 1,
-                "effective_date": 1,
-                "document_type": 1,
-                "source_type": 1,
-                "binding_status": 1,
-                "version": 1,
-                "source_url": 1,
-            },
-        )
-    }
+    docs = catalog if catalog is not None else document_catalog({r.get("document_id") for r in results})
 
     for result in results:
         doc_id = result.get("document_id")
@@ -138,12 +125,33 @@ def hybrid_retrieve(
     include_superseded: bool = False,
     use_vector: bool = True,
     use_keyword: bool = True,
+    *, snapshot=None, index_provider=None, catalog=None,
 ) -> List[Dict[str, Any]]:
-    """Main hybrid retrieval function."""
+    """Apply the same set of eligible documents before ranking in either search."""
+    from app.detection.supersession_engine import version_snapshot
+    filters = dict(filters or {})
+    day = filters.get("as_of")
+    if filters.get("year") and not day:
+        day = f"{int(filters['year']):04d}-12-31"
+    statuses, eligible, _ = (snapshot or version_snapshot)(day)
+    if filters.get("document_id"):
+        eligible = eligible.intersection([filters["document_id"]])
+    if not include_superseded:
+        eligible = {i for i in eligible if statuses[i] not in ("SUPERSEDED", "HISTORICAL")}
+    if not eligible:
+        return []
+    filters["_eligible"] = sorted(eligible)
+    # Status stored on the chunk describes today, not the requested historical day.
+    include_superseded = True
     vector_results: List[Dict[str, Any]] = []
     keyword_results: List[Dict[str, Any]] = []
 
-    if use_vector and query_embedding:
+    from app.retrieval.local_index import local_lookup, _copy_value
+    local = local_lookup(filters, query, query_embedding if use_vector else [], top_k * 2, use_keyword, for_fusion=True, index_provider=index_provider)
+    if local is not None:
+        vector_results, keyword_results = local
+
+    if local is None and use_vector and query_embedding:
         vector_results = vector_search(
             query_embedding=query_embedding,
             top_k=top_k * 2,
@@ -152,7 +160,7 @@ def hybrid_retrieve(
             chunking_strategy="structure_aware",
         )
 
-    if use_keyword:
+    if local is None and use_keyword:
         keyword_results = keyword_search(
             query=query,
             top_k=top_k * 2,
@@ -170,7 +178,16 @@ def hybrid_retrieve(
         fused = []
 
     deduped = _deduplicate_results(fused)
-    enriched = _enrich_with_document_info(deduped)
+    # Fusion writes top-level scores only. Detach nested metadata once for
+    # the finalists instead of copying all candidates in both ranked lists.
+    finalists = deduped[:top_k]
+    if local is not None:
+        finalists = [_copy_value(row) for row in finalists]
+    enriched = _enrich_with_document_info(finalists, catalog)
+    for item in enriched:
+        item["document_status"] = statuses[item["document_id"]]
+        if day:
+            item["as_of"] = str(day)
     final = enriched[:top_k]
 
     logger.info(
@@ -190,17 +207,8 @@ def _fallback_text_search(
     db = get_sync_db()
     chunks_col = db[Collections.CHUNKS]
 
-    filter_doc: Dict[str, Any] = {"metadata.chunking_strategy": "structure_aware"}
-    if not include_superseded:
-        filter_doc["document_status"] = {"$nin": ["SUPERSEDED", "HISTORICAL"]}
-    if filters:
-        if filters.get("document_id"):
-            filter_doc["document_id"] = filters["document_id"]
-        if filters.get("source_type"):
-            filter_doc["metadata.source_type"] = str(filters["source_type"]).lower()
-        if filters.get("binding_status"):
-            filter_doc["metadata.binding_status"] = str(filters["binding_status"]).lower()
-
+    from app.retrieval.vector_search import _build_filter
+    filter_doc = _build_filter(filters, include_superseded)
     words = [re.escape(w) for w in (query or "").split()[:6] if len(w) >= 2]
     if not words:
         return []

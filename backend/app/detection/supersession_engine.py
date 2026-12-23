@@ -7,14 +7,15 @@ with explicit `effective_from` dates, confidence scores, and textual evidence.
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
 import logging
 import re
 import uuid
-from datetime import datetime
+from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from app.database import Collections, get_sync_db
-from app.models.document import DocumentStatus
 from app.models.relationship import DocumentRelationship, RelationshipType
 from app.utils.text_utils import detect_circular_references, detect_supersession_language
 
@@ -142,6 +143,23 @@ def create_relationship(
     rels_col = db[Collections.DOCUMENT_RELATIONSHIPS]
     docs_col = db[Collections.DOCUMENTS]
 
+    if not source_document_id or source_document_id == target_document_id:
+        raise ValueError("Choose two different documents")
+    for did in (source_document_id, target_document_id):
+        if not docs_col.find_one({"document_id": did}, {"_id": 1}):
+            raise ValueError(f"Unknown document {did}")
+    if relationship_type.value in REPLACEMENTS:
+        # A replacement must never point back to itself through another replacement.
+        pending, visited = [target_document_id], set()
+        while pending:
+            parent = pending.pop()
+            if parent == source_document_id:
+                raise ValueError("Replacement would create a cycle")
+            if parent not in visited:
+                visited.add(parent)
+                pending.extend(row["target_document_id"] for row in rels_col.find(
+                    {"source_document_id": parent, "relationship_type": {"$in": list(REPLACEMENTS)}},
+                    {"target_document_id": 1}))
     eff = effective_from or effective_date
 
     existing = rels_col.find_one({
@@ -161,6 +179,7 @@ def create_relationship(
         if updates:
             rels_col.update_one({"relationship_id": existing["relationship_id"]}, {"$set": updates})
             existing.update(updates)
+            version_snapshot()
         return DocumentRelationship(**{k: v for k, v in existing.items() if k != "_id"})
 
     relationship_id = str(uuid.uuid4())
@@ -183,54 +202,90 @@ def create_relationship(
         f"{target_document_id} (effective_from={eff}, confidence={confidence})"
     )
 
-    _update_document_statuses(source_document_id, target_document_id, relationship_type, docs_col)
+    version_snapshot()
     return rel
 
 
 def delete_relationship(relationship_id: str) -> bool:
     db = get_sync_db()
     res = db[Collections.DOCUMENT_RELATIONSHIPS].delete_one({"relationship_id": relationship_id})
-    return res.deleted_count > 0
+    if res.deleted_count:
+        version_snapshot()
+    return bool(res.deleted_count)
 
 
-def _update_document_statuses(
-    source_id: str,
-    target_id: str,
-    rel_type: RelationshipType,
-    docs_col,
-) -> None:
-    target_status = {
-        RelationshipType.SUPERSEDES: DocumentStatus.SUPERSEDED,
-        RelationshipType.PARTIALLY_AMENDS: DocumentStatus.PARTIALLY_SUPERSEDED,
-        RelationshipType.AMENDS: DocumentStatus.AMENDED,
-        RelationshipType.CONSOLIDATES: DocumentStatus.SUPERSEDED,
-        RelationshipType.REPLACES: DocumentStatus.SUPERSEDED,
-        RelationshipType.CLARIFIES: None,
-        RelationshipType.REFERENCES: None,
-    }.get(rel_type)
-
-    if target_status is not None:
-        docs_col.update_one(
-            {"document_id": target_id},
-            {"$set": {"status": target_status.value, "updated_at": datetime.utcnow()}},
-        )
-        _update_chunk_statuses(target_id, target_status)
-
-    if rel_type in (RelationshipType.SUPERSEDES, RelationshipType.CONSOLIDATES, RelationshipType.REPLACES):
-        docs_col.update_one(
-            {"document_id": source_id},
-            {"$set": {"supersedes_document_id": target_id, "updated_at": datetime.utcnow()}},
-        )
+REPLACEMENTS = {"SUPERSEDES", "REPLACES", "CONSOLIDATES"}
+CHANGES = REPLACEMENTS | {"PARTIALLY_AMENDS", "AMENDS"}
 
 
-def _update_chunk_statuses(document_id: str, status: Optional[DocumentStatus]) -> None:
-    if status is None:
-        return
+def utc_day(value=None):
+    if value is None:
+        return datetime.now(timezone.utc).date()
+    if isinstance(value, str):
+        value = datetime.fromisoformat(value)
+    if isinstance(value, datetime):
+        return (value.astimezone(timezone.utc) if value.tzinfo else value).date()
+    return value
+
+
+def version_snapshot(as_of=None, *, documents=None):
+    """Derive metadata from original status and effective edges. Past views never mutate live state."""
     db = get_sync_db()
-    db[Collections.CHUNKS].update_many(
-        {"document_id": document_id},
-        {"$set": {"document_status": status.value}},
-    )
+    coll = db[Collections.DOCUMENTS]
+    docs = documents if documents is not None else {d["document_id"]: d for d in coll.find({}, {
+        "_id": 0, "document_id": 1, "status": 1, "base_status": 1,
+        "effective_date": 1, "publication_date": 1, "supersedes_document_id": 1, "index_pending": 1,
+    })}
+    day = utc_day(as_of)
+    links = list(db[Collections.DOCUMENT_RELATIONSHIPS].find({}, {"_id": 0}))
+    incoming, outgoing = {}, {}
+    available = set()
+    for did, doc in docs.items():
+        if doc.get("index_pending"):
+            continue
+        start = doc.get("effective_date") or doc.get("publication_date")
+        if (not start and as_of is None) or (start and utc_day(start) <= day):
+            available.add(did)
+    for link in links:
+        src, dst = link["source_document_id"], link["target_document_id"]
+        if src not in available or dst not in available:
+            continue
+        eff = link.get("effective_from") or link.get("effective_date") or docs[src].get("effective_date") or docs[src].get("publication_date")
+        if (eff and utc_day(eff) > day) or (not eff and as_of is not None):
+            continue
+        if eff and not link.get("effective_from"):
+            link["effective_from"] = eff
+        incoming.setdefault(dst, []).append(link)
+        if link["relationship_type"] in REPLACEMENTS:
+            outgoing.setdefault(src, []).append(link)
+    def order(r):
+        return (r["relationship_type"] in REPLACEMENTS, str(r.get("effective_from") or r.get("effective_date") or ""), r["relationship_id"])
+    for group in [*incoming.values(), *outgoing.values()]:
+        group.sort(key=order, reverse=True)
+    statuses = {}
+    for did, d in docs.items():
+        base = d.get("base_status", d.get("status", "UNKNOWN"))
+        kinds = {r["relationship_type"] for r in incoming.get(did, [])}
+        status = base
+        if kinds & REPLACEMENTS:
+            status = "SUPERSEDED"
+        elif base not in ("HISTORICAL", "SUPERSEDED"):
+            if "PARTIALLY_AMENDS" in kinds:
+                status = "PARTIALLY_SUPERSEDED"
+            elif "AMENDS" in kinds:
+                status = "AMENDED"
+        statuses[did] = status
+        if as_of is not None:
+            continue
+        target = outgoing[did][0]["target_document_id"] if did in outgoing else None
+        if "base_status" not in d or d.get("status") != status or d.get("supersedes_document_id") != target:
+            coll.update_one({"document_id": did}, {"$set": {
+                "base_status": base, "status": status, "supersedes_document_id": target,
+                "updated_at": datetime.utcnow(),
+            }})
+            if d.get("status") != status:
+                db[Collections.CHUNKS].update_many({"document_id": did}, {"$set": {"document_status": status}})
+    return statuses, available, incoming
 
 
 def _get_doc_brief(docs_col, doc_id: str) -> Dict[str, Any]:
@@ -252,6 +307,7 @@ def _get_doc_brief(docs_col, doc_id: str) -> Dict[str, Any]:
 
 def get_document_lineage(document_id: str) -> Dict[str, Any]:
     """Get full lineage (outgoing & incoming relationships) for a document."""
+    version_snapshot()
     db = get_sync_db()
     rels_col = db[Collections.DOCUMENT_RELATIONSHIPS]
     docs_col = db[Collections.DOCUMENTS]
@@ -283,6 +339,7 @@ def get_document_lineage(document_id: str) -> Dict[str, Any]:
 
 def get_all_relationships(relationship_type: Optional[str] = None) -> Dict[str, Any]:
     """Return global relationship graph (nodes + enriched edges)."""
+    version_snapshot()
     db = get_sync_db()
     rels_col = db[Collections.DOCUMENT_RELATIONSHIPS]
     docs_col = db[Collections.DOCUMENTS]
@@ -327,177 +384,129 @@ def get_all_relationships(relationship_type: Optional[str] = None) -> Dict[str, 
     }
 
 
-def resolve_current_status(document_id: str) -> str:
-    db = get_sync_db()
-    doc = db[Collections.DOCUMENTS].find_one({"document_id": document_id}, {"status": 1})
-    if not doc:
-        return DocumentStatus.UNKNOWN.value
-
-    superseding = db[Collections.DOCUMENT_RELATIONSHIPS].find_one({
-        "target_document_id": document_id,
-        "relationship_type": {"$in": [
-            RelationshipType.SUPERSEDES.value,
-            RelationshipType.CONSOLIDATES.value,
-            RelationshipType.REPLACES.value,
-        ]},
-    })
-    if superseding:
-        return DocumentStatus.SUPERSEDED.value
-
-    partially = db[Collections.DOCUMENT_RELATIONSHIPS].find_one({
-        "target_document_id": document_id,
-        "relationship_type": RelationshipType.PARTIALLY_AMENDS.value,
-    })
-    if partially:
-        return DocumentStatus.PARTIALLY_SUPERSEDED.value
-
-    amended = db[Collections.DOCUMENT_RELATIONSHIPS].find_one({
-        "target_document_id": document_id,
-        "relationship_type": RelationshipType.AMENDS.value,
-    })
-    if amended:
-        return DocumentStatus.AMENDED.value
-
-    return doc.get("status", DocumentStatus.UNKNOWN.value)
+def resolve_current_status(document_id: str, as_of=None) -> str:
+    statuses, available, _ = version_snapshot(as_of)
+    return statuses.get(document_id, "UNKNOWN") if document_id in available else "UNKNOWN"
 
 
-def resolve_operative_rule(document_id: str) -> Dict[str, Any]:
-    """
-    Traverse SUPERSEDES / CONSOLIDATES / REPLACES / AMENDS chains forward
-    (from older target_document_id -> newer source_document_id) to determine
-    which document is currently operative, returning the full chain history.
-    """
-    db = get_sync_db()
-    rels_col = db[Collections.DOCUMENT_RELATIONSHIPS]
-    docs_col = db[Collections.DOCUMENTS]
-
-    chain: List[Dict[str, Any]] = []
-    visited = set()
-    current_id = document_id
-
-    while current_id and current_id not in visited:
-        visited.add(current_id)
-        doc_info = _get_doc_brief(docs_col, current_id)
-        incoming = list(
-            rels_col.find(
-                {
-                    "target_document_id": current_id,
-                    "relationship_type": {"$in": [
-                        RelationshipType.SUPERSEDES.value,
-                        RelationshipType.CONSOLIDATES.value,
-                        RelationshipType.REPLACES.value,
-                        RelationshipType.AMENDS.value,
-                    ]},
-                },
-                {"_id": 0},
-            )
-        )
-        chain.append(doc_info)
-        if not incoming:
+def resolve_operative_rule(document_id: str, as_of: Optional[date] = None) -> Dict[str, Any]:
+    statuses, available, incoming = version_snapshot(as_of)
+    docs = get_sync_db()[Collections.DOCUMENTS]
+    def brief(did):
+        return {**_get_doc_brief(docs, did), "status": statuses.get(did, "UNKNOWN")}
+    chain, seen, scopes = [], set(), []
+    current = document_id if document_id in available else None
+    while current:
+        if current in seen:
+            current = None
             break
-
-        # Prefer full supersession/consolidation over partial/amends, then latest effective date
-        priority = {
-            RelationshipType.SUPERSEDES.value: 3,
-            RelationshipType.CONSOLIDATES.value: 3,
-            RelationshipType.REPLACES.value: 3,
-            RelationshipType.AMENDS.value: 1,
-        }
-        incoming.sort(
-            key=lambda r: (
-                priority.get(r.get("relationship_type", ""), 0),
-                str(r.get("effective_from") or r.get("effective_date") or ""),
-            ),
-            reverse=True,
-        )
-        next_rel = incoming[0]
-        next_id = next_rel.get("source_document_id")
-        if next_id in visited:
-            break
-        if next_rel.get("relationship_type") in (
-            RelationshipType.SUPERSEDES.value,
-            RelationshipType.CONSOLIDATES.value,
-            RelationshipType.REPLACES.value,
-        ):
-            current_id = next_id
-        else:
-            # Track amendment but do not mark old rule completely replaced
-            chain.append({**_get_doc_brief(docs_col, next_id), "relation": "AMENDS"})
-            break
-
-    operative = _get_doc_brief(docs_col, current_id)
+        seen.add(current)
+        chain.append(brief(current))
+        links = incoming.get(current, [])
+        replacements = [r for r in links if r["relationship_type"] in REPLACEMENTS]
+        if replacements:
+            scope = replacements[0].get("metadata", {}).get("scope")
+            if scope:
+                scopes.append(scope)
+            current = replacements[0]["source_document_id"]
+            continue
+        for link in links:
+            if link["relationship_type"] in ("AMENDS", "PARTIALLY_AMENDS"):
+                chain.append({**brief(link["source_document_id"]), "relation": link["relationship_type"],
+                              "affected_sections": link.get("affected_sections")})
+        if statuses[current] in ("SUPERSEDED", "HISTORICAL"):
+            current = None
+        break
     return {
-        "queried_document_id": document_id,
-        "operative_document_id": current_id,
-        "operative_document": operative,
-        "is_superseded": current_id != document_id,
-        "chain": chain,
+        "queried_document_id": document_id, "as_of": utc_day(as_of).isoformat(),
+        "operative_document_id": current, "operative_document": brief(current) if current else None,
+        "is_superseded": statuses.get(document_id) == "SUPERSEDED", "chain": chain, "scope_notes": scopes,
     }
 
 
+def _reference_type(prefix):
+    """Only explicit, adjacent verbs can change status. Mere mentions are references."""
+    tail = prefix[-140:].lower()
+    if re.search(r"\b(not|never|may|might|if|proposed|would|could|unless|no)\b", tail):
+        return RelationshipType.REFERENCES
+    for verb, kind in [
+        (r"partially amends|in partial modification of", RelationshipType.PARTIALLY_AMENDS),
+        (r"supersedes|in supersession of", RelationshipType.SUPERSEDES),
+        (r"replaces", RelationshipType.REPLACES),
+        (r"amends", RelationshipType.AMENDS),
+        (r"consolidates", RelationshipType.CONSOLIDATES),
+    ]:
+        if re.search(r"\b(?:" + verb + r")\s+(?:the\s+)?(?:circular\s+)?(?:no\.?\s*)?$", tail):
+            return kind
+    return RelationshipType.REFERENCES
+
+
 def auto_detect_and_link_relationships() -> Dict[str, Any]:
-    """
-    Scan all ingested documents for circular/Master Direction references matching
-    other ingested documents' `version` identifiers and create REFERENCES /
-    SUPERSEDES / CONSOLIDATES / AMENDS links automatically.
-    """
+    """Apply reviewed hash pairs and locate unambiguous identifiers in source passages."""
     db = get_sync_db()
     docs = list(db[Collections.DOCUMENTS].find({}, {"_id": 0}))
-    chunks_col = db[Collections.CHUNKS]
-
-    # Map normalized version strings -> doc
-    version_map: Dict[str, Dict[str, Any]] = {}
+    hashes, codes = {}, {}
     for d in docs:
-        ver = (d.get("version") or "").strip().lower().replace(" ", "")
-        if len(ver) >= 6:
-            version_map[ver] = d
+        hashes.setdefault(d.get("content_hash"), []).append(d)
+        code = re.sub(r"\s+", "", d.get("version") or "").lower()
+        if len(code) >= 6 and re.search(r"\d", code):
+            codes.setdefault(code, []).append(d)
 
     created = []
-    for d in docs:
-        did = d["document_id"]
-        detected_refs = [
-            str(r).strip().lower().replace(" ", "")
-            for r in (d.get("metadata", {}).get("detected_references") or [])
-        ]
-        if not detected_refs:
-            continue
+    pairs = {(r["source_document_id"], r["target_document_id"])
+             for r in db[Collections.DOCUMENT_RELATIONSHIPS].find({})}
 
-        sample_text = " ".join(
-            (c.get("text") or "")[:500]
-            for c in chunks_col.find({"document_id": did, "metadata.chunking_strategy": "structure_aware"}, {"text": 1}).limit(8)
-        )
+    def add(src, dst, kind, date, evidence, meta):
+        pair = src["document_id"], dst["document_id"]
+        if pair in pairs or pair[0] == pair[1]:
+            return
+        try:
+            link = create_relationship(*pair, kind, effective_from=date, evidence=evidence,
+                                       metadata=meta, confidence=0.95 if meta["origin"] == "reviewed" else 0.8)
+        except ValueError as error:
+            logger.warning("Skipped inconsistent relationship %s", error)
+            return
+        pairs.add(pair)
+        created.append(link.model_dump())
 
-        for ref_norm in set(detected_refs):
-            target = version_map.get(ref_norm)
-            if not target or target["document_id"] == did:
-                continue
-            # Classify relation from wording around reference
-            idx = sample_text.lower().find(ref_norm[:8])
-            window = sample_text[max(0, idx - 120): idx + 180] if idx >= 0 else ""
-            if re.search(r"in supersession of|supersed", window, re.IGNORECASE):
-                rel_type = RelationshipType.SUPERSEDES
-                conf = 0.85
-            elif re.search(r"consolidat", window, re.IGNORECASE):
-                rel_type = RelationshipType.CONSOLIDATES
-                conf = 0.80
-            elif re.search(r"amend|modif", window, re.IGNORECASE):
-                rel_type = RelationshipType.AMENDS
-                conf = 0.78
-            else:
-                rel_type = RelationshipType.REFERENCES
-                conf = 0.70
+    records = json.loads(Path(__file__).with_name("reviewed_links.json").read_text(encoding="utf8"))
+    for row in records:
+        left, right = (hashes.get(row[k], []) for k in ("source_sha256", "target_sha256"))
+        if len(left) == len(right) == 1:
+            add(left[0], right[0], RelationshipType(row["relationship_type"]),
+                datetime.fromisoformat(row["effective_from"]), row["evidence"],
+                {"origin": "reviewed", **{k: row[k] for k in ("scope", "references", "source_clauses")}})
 
-            rel = create_relationship(
-                source_document_id=did,
-                target_document_id=target["document_id"],
-                relationship_type=rel_type,
-                confidence=conf,
-                evidence=[window.strip() or f"Detected reference to {target.get('version')}"],
-                effective_from=d.get("effective_date") or d.get("publication_date"),
-            )
-            created.append(rel.model_dump())
+    patterns = [(re.compile(r"(?<![\w/])" + r"\s*".join(map(re.escape, code)) + r"(?![\w/-])", re.I), hits[0])
+                for code, hits in codes.items() if len(hits) == 1 and len(code) <= 100]
+    if patterns:
+        for doc in docs:
+            found = {}
+            for c in db[Collections.CHUNKS].find(
+                    {"document_id": doc["document_id"], "metadata.chunking_strategy": "structure_aware"},
+                    {"text": 1, "chunk_id": 1, "chunk_type": 1, "page_start": 1}):
+                if str(c.get("chunk_type", "")).lower() == "reference":
+                    continue
+                text = " ".join(c.get("text", "").split())
+                for pattern, target in patterns:
+                    tid = target["document_id"]
+                    if tid == doc["document_id"] or (doc["document_id"], tid) in pairs:
+                        continue
+                    for match in pattern.finditer(text):
+                        kind = _reference_type(text[:match.start()])
+                        start = doc.get("effective_date") or doc.get("publication_date")
+                        prior = target.get("effective_date") or target.get("publication_date")
+                        if not start or not prior or utc_day(start) < utc_day(prior):
+                            kind = RelationshipType.REFERENCES
+                        if tid not in found or kind != RelationshipType.REFERENCES:
+                            found[tid] = (target, kind, start, [text[max(0, match.start()-115):match.end()+90]],
+                                          {"origin": "identifier", "page": c.get("page_start"),
+                                           "chunk_id": c["chunk_id"]})
+            for args in found.values():
+                add(doc, *args)
 
-    return {"documents_scanned": len(docs), "links_processed": len(created), "links": created}
+    return {"documents_scanned": len(docs), "links_processed": len(created), "links": created,
+            "reviewed_links": sum(x["metadata"]["origin"] == "reviewed" for x in created)}
 
 
 def compare_documents(source_id: str, target_id: str) -> Dict[str, Any]:
@@ -510,8 +519,11 @@ def compare_documents(source_id: str, target_id: str) -> Dict[str, Any]:
     secs_col = db[Collections.SECTIONS]
     chunks_col = db[Collections.CHUNKS]
 
-    src_doc = docs_col.find_one({"document_id": source_id}, {"_id": 0}) or {"document_id": source_id, "title": source_id}
-    tgt_doc = docs_col.find_one({"document_id": target_id}, {"_id": 0}) or {"document_id": target_id, "title": target_id}
+    src_doc = docs_col.find_one({"document_id": source_id}, {"_id": 0})
+    tgt_doc = docs_col.find_one({"document_id": target_id}, {"_id": 0})
+
+    if not src_doc or not tgt_doc:
+        raise LookupError("Unknown comparison document")
 
     src_secs = list(secs_col.find({"document_id": source_id}, {"_id": 0}).sort("page_start", 1))
     tgt_secs = list(secs_col.find({"document_id": target_id}, {"_id": 0}).sort("page_start", 1))
@@ -655,4 +667,3 @@ def compare_documents(source_id: str, target_id: str) -> Dict[str, Any]:
         "added_headings": added_headings,
         "removed_headings": removed_headings,
     }
-

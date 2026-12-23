@@ -83,7 +83,7 @@ CURATED_RBI_DOCS: List[Dict[str, str]] = [
         "binding_status": "binding",
         "url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/380MD14012026DAD56B73DC944F02AEA4530EC779AD7F.PDF",
         "effective_date": "2026-01-14",
-        "version": "RBI/MD/380/2026",
+        "version": "RBI/CEPD/2025-26/381",
         "category": "consumer_protection",
     },
     {
@@ -94,8 +94,8 @@ CURATED_RBI_DOCS: List[Dict[str, str]] = [
         "document_type": "MASTER_DIRECTION",
         "binding_status": "binding",
         "url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/155MD.PDF",
-        "effective_date": "2024-03-07",
-        "version": "RBI/MD/155",
+        "effective_date": "2025-11-28",
+        "version": "RBI/DOR/2025-26/155",
         "category": "cards",
     },
     {

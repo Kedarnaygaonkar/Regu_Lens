@@ -87,6 +87,8 @@ def _store_document(db, doc_model: DocumentModel):
         logger.info(f"Document already exists (content_hash match): {existing['document_id']}")
         return existing["document_id"], True
 
+    doc_dict["base_status"] = doc_dict["status"]
+    doc_dict["index_pending"] = True
     col.insert_one(doc_dict)
     return doc_model.document_id, False
 
@@ -96,68 +98,36 @@ def _store_sections(
     document_id: str,
     sections: List[DetectedSection],
 ) -> Dict[str, str]:
-    """Store detected sections. Returns a map of section_number → section_id."""
+    """Key occurrences by order. Section numbers can restart in each annexure."""
     col = db[Collections.SECTIONS]
-    section_id_map: Dict[str, str] = {}
-
-    for sec in sections:
-        section_id = str(uuid.uuid4())
-        content_hash = sha256_hash(sec.text)
-
-        existing = col.find_one({"document_id": document_id, "content_hash": content_hash})
-        if existing:
-            section_id_map[sec.section_number] = existing["section_id"]
-            continue
-
-        sec_model = SectionModel(
-            section_id=section_id,
-            id=section_id,
-            document_id=document_id,
-            section_number=sec.section_number,
-            section_title=sec.section_title,
-            parent_section_id=None,
-            parent_section=sec.section_path,
-            page_number=sec.page_start,
-            page_start=sec.page_start,
-            page_end=sec.page_end,
-            section_path=sec.section_path,
-            text=sec.text,
-            tables=sec.tables,
-            footnotes=sec.footnotes,
-            references=sec.references,
-            content_hash=content_hash,
-            metadata={
-                "page_number": sec.page_start,
-                "section_heading": f"§{sec.section_number} {sec.section_title}".strip(),
-                "parent_heading_title": sec.parent_heading_title,
+    section_id_map = {}
+    parents = {}
+    for idx, sec in enumerate(sections):
+        uid = str(uuid.uuid4())
+        section_id_map[str(idx) + ":occurrence"] = uid
+        parents = {k: v for k, v in parents.items() if v[0] < sec.level}
+        parent = parents.get(sec.parent_section_number)
+        section = SectionModel(
+            section_id=uid, document_id=document_id, section_number=sec.section_number,
+            section_title=sec.section_title, parent_section_id=parent[1] if parent else None,
+            section_path=sec.section_path, page_start=sec.page_start, page_end=sec.page_end,
+            text=sec.text, tables=sec.tables, footnotes=sec.footnotes, references=sec.references,
+            content_hash=sha256_hash(sec.text), metadata={
+                "page_number": sec.page_start, "section_heading": f"§{sec.section_number} {sec.section_title}",
+                "parent_heading_title": parent[2] if parent else None, "footnote_pages": sec.footnote_pages,
             },
         )
-        col.insert_one(sec_model.model_dump())
-        section_id_map[sec.section_number] = section_id
-
-    for sec in sections:
-        if sec.parent_section_number and sec.parent_section_number in section_id_map:
-            parent_id = section_id_map[sec.parent_section_number]
-            sec_id = section_id_map.get(sec.section_number)
-            if sec_id:
-                col.update_one(
-                    {"section_id": sec_id},
-                    {"$set": {"parent_section_id": parent_id}},
-                )
-
+        sec.parent_heading_title = parent[2] if parent else None
+        col.insert_one(section.model_dump())
+        parents[sec.section_number] = (sec.level, uid, sec.section_title)
     return section_id_map
 
 
 def _store_chunks(db, chunks: List[ChunkModel]) -> int:
-    """Store chunks, skipping exact duplicates by content_hash+document_id."""
+    """The file hash protects retries. Preserve each location inside this file."""
     col = db[Collections.CHUNKS]
     stored = 0
     for chunk in chunks:
-        existing = col.find_one(
-            {"document_id": chunk.document_id, "content_hash": chunk.content_hash}
-        )
-        if existing:
-            continue
         doc = chunk.model_dump()
         # Promote normalized RBI retrieval metadata onto top-level & metadata for fast indexing
         meta = doc.get("metadata") or {}
@@ -339,6 +309,10 @@ def ingest_pdf(
             if also_create_naive_chunks:
                 _embed_chunks(db, document_id, embedding_provider, strategy="naive")
 
+        db[Collections.DOCUMENTS].update_one(
+            {"document_id": document_id},
+            {"$set": {"search_revision": str(uuid.uuid4())}, "$unset": {"index_pending": ""}},
+        )
         result.elapsed_seconds = time.time() - start_time
         logger.info(
             f"Ingestion complete: doc_id={document_id}, source_type={source_type}, "
@@ -349,6 +323,10 @@ def ingest_pdf(
         return result
 
     except Exception as exc:
+        # Undo only records inserted by this attempt so a retry is not a false duplicate.
+        if result.document_id and not result.was_duplicate:
+            for name in (Collections.CHUNKS, Collections.SECTIONS, Collections.DOCUMENTS):
+                db[name].delete_many({"document_id": result.document_id})
         logger.error(f"Ingestion failed: {exc}", exc_info=True)
         result.errors.append(str(exc))
         result.elapsed_seconds = time.time() - start_time
@@ -379,6 +357,8 @@ def _embed_chunks(
     logger.info(f"Embedding {len(texts)} ({strategy}) chunks for document {document_id}")
 
     embeddings = embedding_provider.embed_texts(texts)
+    if len(chunks) != len(embeddings) or any(not e for e in embeddings):
+        raise ValueError("Embedding provider returned incomplete results")
     for chunk_doc, embedding in zip(chunks, embeddings):
         col.update_one(
             {"chunk_id": chunk_doc["chunk_id"]},

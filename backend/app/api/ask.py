@@ -4,10 +4,11 @@ POST /ask — Citation-locked RAG question answering with provenance & drift war
 """
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+import logging
 
 from app.embeddings import get_configured_embedding_provider
-from app.models.query import AnswerStatus, AskRequest, AskResponse
+from app.models.query import AskRequest, AskResponse
 from app.rag.answer_generator import AnswerGenerator
 
 router = APIRouter(tags=["Ask"])
@@ -25,16 +26,5 @@ def ask(request: AskRequest):
     try:
         return generator.answer(request)
     except Exception as exc:
-        return AskResponse(
-            question=request.question,
-            answer=f"An error occurred while generating the answer: {exc}",
-            status=AnswerStatus.INSUFFICIENT_EVIDENCE,
-            confidence=0.0,
-            abstained=True,
-            abstention_reason=str(exc),
-            citations=[],
-            supersession_notes=[],
-            evidence=[],
-            related_documents=[],
-            latency_ms=0.0,
-        )
+        logging.getLogger(__name__).exception("Answer generation failed")
+        raise HTTPException(500, "Answer generation failed. Check the server logs.") from exc

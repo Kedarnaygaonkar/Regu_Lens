@@ -34,7 +34,6 @@ logger = logging.getLogger("rbi_sebi_fetch")
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LEGACY_RBI_RAW = REPO_ROOT / "data" / "rbi_raw"
 CORPUS_DIR = REPO_ROOT / "data" / "rbi_sebi_raw"
-MANIFEST_PATH = CORPUS_DIR / "manifest.json"
 
 CATALOG: List[Dict[str, str]] = [
     # ── RBI Brochures / Booklets (non-binding guidance) ───────────────────────
@@ -54,17 +53,17 @@ CATALOG: List[Dict[str, str]] = [
     # ── RBI Financial Literacy Comic / Poster (non-binding guidance) ──────────
     {
         "id": "rbi_raju_atm_poster",
-        "doc_title": "RBI Financial Literacy — Raju and the Friendly ATM",
-        "filename": "RBI_Poster_Raju_Friendly_ATM.pdf",
-        "source_type": "poster",
-        "document_type": "POSTER",
+        "doc_title": "RBI Financial Education — Raju and the ATM",
+        "filename": "RBI_Raju_ATM.pdf",
+        "source_type": "brochure",
+        "document_type": "BROCHURE",
         "issuer": "Reserve Bank of India",
         "binding_status": "non_binding_guidance",
-        "source_url": "https://rbidocs.rbi.org.in/rdocs/content/pdfs/RAJUANDTHEFRIENDLYATM06122013.pdf",
+        "source_url": "https://www.rbi.org.in/financialeducation/content/ATM_English%20Final.pdf",
         "fallback_page": "https://www.rbi.org.in/financialeducation/",
-        "publication_date": "2013-12-06",
-        "effective_date": "2013-12-06",
-        "version": "RBI/FLW/RAJU-01",
+        "publication_date": None,
+        "effective_date": None,
+        "version": None,
     },
     # ── RBI Master Directions (binding) ───────────────────────────────────────
     {
@@ -102,9 +101,9 @@ CATALOG: List[Dict[str, str]] = [
         "issuer": "Reserve Bank of India",
         "binding_status": "binding",
         "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/155MD.PDF",
-        "publication_date": "2024-03-07",
-        "effective_date": "2024-03-07",
-        "version": "RBI/MD/155",
+        "publication_date": "2025-11-28",
+        "effective_date": "2025-11-28",
+        "version": "RBI/DOR/2025-26/155",
     },
     {
         "id": "rbi_md_internal_ombudsman",
@@ -117,7 +116,7 @@ CATALOG: List[Dict[str, str]] = [
         "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/380MD14012026DAD56B73DC944F02AEA4530EC779AD7F.PDF",
         "publication_date": "2026-01-14",
         "effective_date": "2026-01-14",
-        "version": "RBI/MD/380/2026",
+        "version": "RBI/CEPD/2025-26/381",
     },
     {
         "id": "rbi_md_outsourcing",
@@ -169,8 +168,8 @@ CATALOG: List[Dict[str, str]] = [
         "document_type": "AMENDMENT",
         "issuer": "Reserve Bank of India",
         "binding_status": "binding",
-        "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/NT18KFS15042024.PDF",
-        "fallback_page": "https://rbi.org.in/Scripts/NotificationUser.aspx?Id=12636&Mode=0",
+        "source_url": "https://rbidocs.rbi.org.in/rdocs/notification/PDFs/CIRCULARKFS1504242AE2500BAF494C2A82442B0B642705C1.PDF",
+        "fallback_page": "https://rbi.org.in/Scripts/NotificationUser.aspx?Id=12663&Mode=0",
         "publication_date": "2024-04-15",
         "effective_date": "2024-10-01",
         "version": "RBI/2024-25/18",
@@ -184,11 +183,11 @@ CATALOG: List[Dict[str, str]] = [
         "document_type": "SEBI_CIRCULAR",
         "issuer": "SEBI",
         "binding_status": "binding",
-        "source_url": "https://www.sebi.gov.in/sebi_data/attachdocs/dec-2021/1639129043726.pdf",
-        "fallback_page": "https://www.sebi.gov.in/legal/master-circulars/jun-2024/master-circular-for-mutual-funds_84441.html",
+        "source_url": "https://www.sebi.gov.in/sebi_data/attachdocs/dec-2021/1639140643172.pdf",
+        "fallback_page": "https://www.sebi.gov.in/legal/circulars/dec-2021/circular-on-investor-charter-and-disclosure-of-investor-complaints-by-mutual-funds-on-their-websites-and-amfi-website-_54545.html",
         "publication_date": "2021-12-10",
         "effective_date": "2022-01-01",
-        "version": "SEBI/HO/IMD-II/DOF10/P/CIR/2021/00677",
+        "version": "SEBI/HO/IMD-II/IMD-II_DOF10/P/CIR/2021/00677",
     },
 ]
 
@@ -218,15 +217,26 @@ def _create_session() -> requests.Session:
     return s
 
 
-def run_fetch(verify_only: bool = False) -> Dict[str, Any]:
-    CORPUS_DIR.mkdir(parents=True, exist_ok=True)
-    session = None if verify_only else _create_session()
+def run_fetch(verify_only: bool = False, supplemental: bool = False) -> Dict[str, Any]:
+    extras = {"rbi_raju_atm_poster", "rbi_amend_kfs_2024", "sebi_mf_investor_charter"}
+    catalog = [row for row in CATALOG if (row["id"] in extras) == supplemental]
+    folder = CORPUS_DIR.with_name("supplemental") if supplemental else CORPUS_DIR
+    manifest = folder / "manifest.json"
+    from corpus import checked_documents
+    if verify_only:
+        docs = checked_documents(folder)
+        logger.info("Verified %d PDF hashes", len(docs))
+        return json.loads(manifest.read_text(encoding="utf-8"))
+    previous = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {}
+    expected = {e["filename"]: e["sha256"] for e in previous.get("documents", []) if e.get("sha256")}
+    folder.mkdir(parents=True, exist_ok=True)
+    session = None
     entries: List[Dict[str, Any]] = []
     downloaded = 0
     blocked = 0
 
-    for item in CATALOG:
-        dest = CORPUS_DIR / item["filename"]
+    for item in catalog:
+        dest = folder / item["filename"]
         legacy = LEGACY_RBI_RAW / item["filename"]
         status = "missing"
         reason = None
@@ -237,10 +247,13 @@ def run_fetch(verify_only: bool = False) -> Dict[str, Any]:
 
         if dest.exists() and dest.stat().st_size > 2000:
             status = "downloaded"
-        elif not verify_only and session is not None:
+        elif not verify_only:
+            session = session or _create_session()
             try:
                 resp = session.get(item["source_url"], timeout=35)
                 if resp.status_code == 200 and resp.content.startswith(b"%PDF"):
+                    if dest.name in expected and hashlib.sha256(resp.content).hexdigest() != expected[dest.name]:
+                        raise ValueError("New download does not match pinned SHA-256")
                     dest.write_bytes(resp.content)
                     status = "downloaded"
                     logger.info(f"✓ Downloaded: {item['filename']} ({len(resp.content) // 1024} KB)")
@@ -257,6 +270,10 @@ def run_fetch(verify_only: bool = False) -> Dict[str, Any]:
             status = "blocked_manual_required"
             reason = "Not present locally"
 
+        if dest.name in expected and (not dest.exists() or _sha256(dest) != expected[dest.name]):
+            raise ValueError(f"Missing or changed PDF: {dest.name}. Original manifest preserved.")
+        if dest.exists() and not dest.read_bytes().startswith(b"%PDF"):
+            raise ValueError(f"Invalid PDF: {dest.name}")
         if status == "downloaded":
             downloaded += 1
         else:
@@ -266,30 +283,31 @@ def run_fetch(verify_only: bool = False) -> Dict[str, Any]:
             **item,
             "status": status,
             "block_reason": reason,
-            "local_path": str(dest) if dest.exists() else None,
+            "local_path": dest.name if dest.exists() else None,
             "sha256": _sha256(dest) if dest.exists() else None,
             "size_bytes": dest.stat().st_size if dest.exists() else 0,
         })
 
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "directory": str(CORPUS_DIR),
+        "directory": "data/" + folder.name,
         "downloaded_count": downloaded,
         "blocked_count": blocked,
-        "total_catalog_items": len(CATALOG),
+        "total_catalog_items": len(catalog),
         "documents": entries,
     }
     if not verify_only:
-        MANIFEST_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-        logger.info(f"Wrote manifest: {MANIFEST_PATH} ({downloaded} downloaded, {blocked} blocked/manual)")
+        manifest.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        logger.info(f"Wrote manifest: {manifest} ({downloaded} downloaded, {blocked} blocked/manual)")
     return payload
 
 
 def main():
     parser = argparse.ArgumentParser(description="Fetch/verify real RBI & SEBI corpus into data/rbi_sebi_raw/")
     parser.add_argument("--verify", action="store_true", help="Only verify existing files without downloading")
+    parser.add_argument("--supplemental", action="store_true", help="Use the separate three-document archive")
     args = parser.parse_args()
-    run_fetch(verify_only=args.verify)
+    run_fetch(verify_only=args.verify, supplemental=args.supplemental)
 
 
 if __name__ == "__main__":

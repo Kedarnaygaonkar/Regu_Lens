@@ -58,7 +58,7 @@ def vector_search(
     chunks_col = db[Collections.CHUNKS]
 
     # Atlas $vectorSearch only exists on MongoDB Atlas clusters
-    if not is_mock_db():
+    if not is_mock_db() and not (filters or {}).get("section_number"):
         filter_doc = _build_filter(filters, include_superseded, chunking_strategy)
         pipeline = [
             {
@@ -133,45 +133,30 @@ def _local_cosine_search(
     return [doc for _, doc in scored[:top_k]]
 
 
-def _build_filter(
-    filters: Optional[Dict[str, Any]],
-    include_superseded: bool,
-    chunking_strategy: Optional[str] = "structure_aware",
-) -> Optional[Dict[str, Any]]:
-    """Build MongoDB filter for vector search."""
-    conditions: List[Dict[str, Any]] = []
+def _build_filter(filters, include_superseded, chunking_strategy="structure_aware"):
+    """One Mongo predicate for vector search, full text, BM25 and regex."""
+    import re
+    from datetime import datetime, time
+    from app.detection.supersession_engine import utc_day
 
+    f = filters or {}
+    match = {}
     if chunking_strategy:
-        conditions.append({"metadata.chunking_strategy": chunking_strategy})
-
+        match["metadata.chunking_strategy"] = chunking_strategy
     if not include_superseded:
-        conditions.append({
-            "document_status": {"$nin": ["SUPERSEDED", "HISTORICAL"]}
-        })
-
-    if filters:
-        if filters.get("document_id"):
-            conditions.append({"document_id": filters["document_id"]})
-        if filters.get("issuer"):
-            conditions.append({"metadata.issuer": filters["issuer"]})
-        if filters.get("document_type"):
-            conditions.append({"metadata.document_type": filters["document_type"]})
-        if filters.get("source_type"):
-            conditions.append({"metadata.source_type": str(filters["source_type"]).lower()})
-        if filters.get("binding_status"):
-            conditions.append({"metadata.binding_status": str(filters["binding_status"]).lower()})
-        if "from_date" in filters or "to_date" in filters:
-            date_filter: Dict[str, Any] = {}
-            if "from_date" in filters:
-                date_filter["$gte"] = filters["from_date"]
-            if "to_date" in filters:
-                date_filter["$lte"] = filters["to_date"]
-            conditions.append({"effective_date": date_filter})
-        if filters.get("section_number"):
-            conditions.append({"section_number": {"$regex": f"^{filters['section_number']}"}})
-
-    if not conditions:
-        return None
-    if len(conditions) == 1:
-        return conditions[0]
-    return {"$and": conditions}
+        match["document_status"] = {"$nin": ["SUPERSEDED", "HISTORICAL"]}
+    if "_eligible" in f:
+        match["document_id"] = {"$in": f["_eligible"]}
+    elif f.get("document_id"):
+        match["document_id"] = str(f["document_id"])
+    for name in ("issuer", "document_type", "source_type", "binding_status"):
+        if f.get(name):
+            value = str(f[name])
+            match["metadata." + name] = value.lower() if name in ("source_type", "binding_status") else value
+    if f.get("section_number"):
+        match["section_number"] = {"$regex": "^" + re.escape(str(f["section_number"])) + r"(?:\.|$)"}
+    if f.get("from_date"):
+        match.setdefault("effective_date", {})["$gte"] = datetime.combine(utc_day(f["from_date"]), time.min)
+    if f.get("to_date"):
+        match.setdefault("effective_date", {})["$lte"] = datetime.combine(utc_day(f["to_date"]), time.max)
+    return match

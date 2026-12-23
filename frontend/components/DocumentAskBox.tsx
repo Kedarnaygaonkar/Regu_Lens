@@ -51,7 +51,7 @@ export function DocumentAskBox({ documentId, title }: { documentId: string; titl
     <div className="glass-card p-6 mb-6">
       <h2 className="text-lg font-bold text-white mb-1">Ask About This Document</h2>
       <p className="text-xs mb-4" style={{ color: "#64748b" }}>
-        Answers use only information from <strong>{title}</strong>. If the document does not provide enough information, you will be told.
+        Searches only <strong>{title}</strong>, including older versions. Check its status before relying on the excerpt.
       </p>
 
       <div className="flex gap-3">
@@ -85,7 +85,7 @@ export function DocumentAskBox({ documentId, title }: { documentId: string; titl
                 : response.status.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase())}
             </span>
             <span style={{ color: "#94a3b8" }}>
-              Answer confidence: {Math.round((response.confidence || 0) * 100)}% · {response.latency_ms.toFixed(0)} ms
+              Evidence match: {Math.round((response.confidence || 0) * 100)}% · {response.latency_ms.toFixed(0)}ms
             </span>
           </div>
 

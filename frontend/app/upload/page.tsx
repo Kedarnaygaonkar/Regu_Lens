@@ -43,6 +43,7 @@ export default function UploadPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file) { setError("Please select a PDF or poster image file"); return; }
+    if (file.size > 31 * 1024 * 1024) { setError("Choose a file up to 31 MiB."); return; }
     if (!title) { setError("Please enter a document title"); return; }
 
     setLoading(true);
@@ -102,7 +103,7 @@ export default function UploadPage() {
             <input
               id="file-input"
               type="file"
-              accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff,.txt"
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff,.txt,.md,.bmp"
               className="hidden"
               onChange={(e) => setFile(e.target.files?.[0] || null)}
             />

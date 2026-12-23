@@ -28,6 +28,7 @@ class DetectedSection:
     tables: List[Dict[str, Any]] = field(default_factory=list)
     footnotes: List[str] = field(default_factory=list)
     references: List[str] = field(default_factory=list)
+    footnote_pages: List[int] = field(default_factory=list)
     level: int = 1
     parent_heading_title: Optional[str] = None
 
@@ -72,6 +73,23 @@ def _extract_footnotes(text: str) -> Tuple[str, List[str]]:
     return "\n".join(body_lines), footnotes
 
 
+def _notes_by_page(text: str, initial: int):
+    """Keep note continuation local to a page and preserve the original marker."""
+    parts = re.split(r"(\[PAGE \d+\])", text)
+    bodies, notes, pages = [], [], []
+    page = initial
+    for part in parts:
+        if re.fullmatch(r"\[PAGE \d+\]", part):
+            page = int(part[6:-1])
+            bodies.append(part)
+            continue
+        body, found = _extract_footnotes(part)
+        bodies.append(body)
+        notes.extend(found)
+        pages.extend([page] * len(found))
+    return "".join(bodies), notes, pages
+
+
 def detect_structure(doc: ExtractedDocument) -> List[DetectedSection]:
     """Detect hierarchical regulatory structure from extracted document."""
     logger.info(f"Detecting structure in: {doc.filename}")
@@ -82,7 +100,7 @@ def detect_structure(doc: ExtractedDocument) -> List[DetectedSection]:
     if not headings:
         logger.info("No structured headings detected; creating a single section")
         refs = detect_cross_references(full_text)
-        body, footnotes = _extract_footnotes(full_text)
+        body, footnotes, note_pages = _notes_by_page(full_text, 1)
         tables = [t for p in doc.pages for t in p.tables]
         return [
             DetectedSection(
@@ -94,13 +112,16 @@ def detect_structure(doc: ExtractedDocument) -> List[DetectedSection]:
                 page_end=doc.total_pages,
                 text=body,
                 tables=tables,
-                footnotes=footnotes,
+                footnotes=footnotes, footnote_pages=note_pages,
                 references=refs,
                 level=1,
             )
         ]
 
     # Map section_number -> title for parent heading lookup
+    prefix = full_text[:headings[0][2]]
+    if re.sub(r"\[PAGE \d+\]", "", prefix).strip():
+        headings.insert(0, ("0", "Preamble", 0))
     title_map: Dict[str, str] = {}
     sections: List[DetectedSection] = []
 
@@ -125,12 +146,12 @@ def detect_structure(doc: ExtractedDocument) -> List[DetectedSection]:
         path = _build_section_path(sec_num)
         title_map[sec_num] = sec_title
 
-        body, footnotes = _extract_footnotes(section_text)
+        body, footnotes, note_pages = _notes_by_page(section_text, page_start)
         refs = detect_cross_references(section_text)
 
         tables = []
         for page in doc.pages:
-            if page_start <= page.page_num <= page_end:
+            if page_start <= page.page_num <= page_end and (page.page_num == page_start or section_text.split(f"[PAGE {page.page_num}]")[-1].strip()):
                 tables.extend(page.tables)
 
         sections.append(
@@ -144,7 +165,7 @@ def detect_structure(doc: ExtractedDocument) -> List[DetectedSection]:
                 page_end=page_end,
                 text=body,
                 tables=tables,
-                footnotes=footnotes,
+                footnotes=footnotes, footnote_pages=note_pages,
                 references=refs,
                 level=level,
             )

@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional
 from app.config import get_settings
 from app.database import Collections, get_sync_db
 from app.models.evaluation import (
-    EvaluationCase,
+    EvaluationCase, average_metric,
     EvaluationMetrics,
     EvaluationResult,
     EvaluationSummary,
@@ -26,36 +26,14 @@ from app.models.evaluation import (
 from app.models.query import AskRequest, AskResponse
 from app.rag.answer_generator import AnswerGenerator
 from app.retrieval.keyword_search import tokenize_query
-from app.retrieval.vector_search import vector_search
+
 
 logger = logging.getLogger(__name__)
 
 
-def _match_doc_sets(retrieved_ids: List[str], retrieved_titles: List[str], case: EvaluationCase) -> tuple[set[str], set[str]]:
-    """
-    Match retrieved documents against either exact expected_documents (IDs)
-    or expected_doc_titles (case-insensitive substring match for real corpora
-    whose document_ids are UUIDs generated at ingestion time).
-    """
-    if case.expected_documents:
-        return set(retrieved_ids), set(case.expected_documents)
-
-    if case.expected_doc_titles:
-        expected = {t.lower().strip() for t in case.expected_doc_titles}
-        matched = set()
-        for t in retrieved_titles:
-            tl = (t or "").lower()
-            for exp in expected:
-                if exp in tl:
-                    matched.add(exp)
-        return matched, expected
-
-    return set(), set()
-
-
 def _recall_at_k(retrieved: List[str], retrieved_titles: List[str], case: EvaluationCase, k: int) -> float:
     if not case.expected_documents and not case.expected_doc_titles:
-        return 1.0
+        return 0.0
     if case.expected_documents:
         ret = set(retrieved[:k])
         exp = set(case.expected_documents)
@@ -72,7 +50,7 @@ def _recall_at_k(retrieved: List[str], retrieved_titles: List[str], case: Evalua
 
 def _precision_at_k(retrieved: List[str], retrieved_titles: List[str], case: EvaluationCase, k: int) -> float:
     if not case.expected_documents and not case.expected_doc_titles:
-        return 1.0 if not retrieved else 0.5
+        return 0.0
     pool = retrieved[:k] if case.expected_documents else retrieved_titles[:k]
     if not pool:
         return 0.0
@@ -88,7 +66,7 @@ def _precision_at_k(retrieved: List[str], retrieved_titles: List[str], case: Eva
 
 def _mrr(retrieved: List[str], retrieved_titles: List[str], case: EvaluationCase) -> float:
     if not case.expected_documents and not case.expected_doc_titles:
-        return 1.0
+        return 0.0
     if case.expected_documents:
         exp = set(case.expected_documents)
         for rank, r in enumerate(retrieved, 1):
@@ -102,50 +80,28 @@ def _mrr(retrieved: List[str], retrieved_titles: List[str], case: EvaluationCase
     return 0.0
 
 
-def _compute_groundedness(answer: str, citations: List[Dict[str, Any]], abstained: bool, case: EvaluationCase) -> float:
-    """
-    Measure fraction of answer tokens/claims backed by exact cited snippets.
-    For expected abstention cases, properly abstaining yields 1.0.
-    """
-    if case.expect_abstention or case.question_type == QuestionType.INSUFFICIENT_EVIDENCE:
-        return 1.0 if (abstained or "insufficient evidence" in answer.lower()) else 0.0
-    if abstained:
-        return 0.5
-    if not citations:
-        return 0.0
-    cited_text = " ".join(
-        (c.get("exact_snippet") or c.get("text_excerpt") or "") for c in citations
-    ).lower()
-    if not cited_text.strip():
-        return 0.0
-    ans_tokens = set(tokenize_query(answer))
-    if not ans_tokens:
-        return 0.0
-    supported = sum(1 for t in ans_tokens if t in cited_text)
-    return min(1.0, supported / len(ans_tokens))
+def reference_f1(text, reference):
+    """Multiset token F1, preserving numbers and negatives. This is lexical similarity."""
+    from collections import Counter
+    def tokens(s):
+        return Counter(re.findall(r"\d+(?:\.\d+)?%?|[a-z]+", s.casefold()))
+    actual, expected = tokens(text), tokens(reference)
+    return 2 * sum((actual & expected).values()) / max(1, sum(actual.values()) + sum(expected.values()))
 
 
-def _answer_correctness_heuristic(answer: str, case: EvaluationCase, abstained: bool = False) -> float:
-    if case.expect_abstention or case.question_type == QuestionType.INSUFFICIENT_EVIDENCE:
-        return 1.0 if (abstained or "insufficient evidence" in answer.lower()) else 0.0
-
-    low = answer.lower()
-    if case.expected_keywords:
-        hits = sum(1 for kw in case.expected_keywords if kw.lower() in low)
-        return hits / len(case.expected_keywords)
-
-    expected = case.expected_answer or ""
-    if not expected:
-        return 1.0
-    expected_nums = set(re.findall(r"\d+(?:\.\d+)?%?", expected.lower()))
-    answer_nums = set(re.findall(r"\d+(?:\.\d+)?%?", low))
-    if expected_nums:
-        return len(expected_nums & answer_nums) / len(expected_nums)
-    expected_words = set(tokenize_query(expected))
-    if not expected_words:
-        return 1.0
-    hits = sum(1 for w in expected_words if w in low)
-    return min(1.0, hits / len(expected_words))
+def verified_citations(citations, retrieved):
+    ids = list({c["chunk_id"] for c in citations} & set(retrieved))
+    chunks = {c["chunk_id"]: c for c in get_sync_db()[Collections.CHUNKS].find(
+        {"chunk_id": {"$in": ids}}, {"embedding": 0})}
+    verified = []
+    for citation in citations:
+        chunk = chunks.get(citation["chunk_id"])
+        quote = citation.get("exact_snippet")
+        if (chunk and quote and quote in chunk["text"]
+                and citation["document_id"] == chunk["document_id"]
+                and citation.get("page") == chunk.get("page_start")):
+            verified.append(citation)
+    return verified
 
 
 def load_golden_rbi_cases() -> List[Dict[str, Any]]:
@@ -172,12 +128,14 @@ def run_evaluation_case(
         question=case.question,
         top_k=k,
         include_superseded=True,
-        use_cross_document_reasoning=case.requires_multiple_documents,
+        use_cross_document_reasoning=case.requires_multiple_documents and system_name != "naive_rag",
     )
 
     abstained = False
+    notes = []
     try:
         response: AskResponse = generator.answer(request)
+        notes = response.supersession_notes
         answer = response.answer
         abstained = response.abstained
         citations = [c.model_dump() for c in response.citations]
@@ -203,33 +161,28 @@ def run_evaluation_case(
     recall = _recall_at_k(retrieved_docs, retrieved_titles, case, k)
     precision = _precision_at_k(retrieved_docs, retrieved_titles, case, k)
     mrr = _mrr(retrieved_docs, retrieved_titles, case)
-    groundedness = _compute_groundedness(answer, citations, abstained, case)
-    correctness = _answer_correctness_heuristic(answer, case, abstained)
-
-    # Citation accuracy
-    if not case.expected_documents and not case.expected_doc_titles:
-        citation_accuracy = 1.0 if abstained else 0.0
-    elif case.expected_documents:
-        cited_ids = {c.get("document_id", "") for c in citations}
-        exp = set(case.expected_documents)
-        citation_accuracy = len(cited_ids & exp) / max(len(exp), 1)
-    else:
-        cited_titles = [(c.get("doc_title") or c.get("title") or "").lower() for c in citations]
-        exp_t = [t.lower().strip() for t in case.expected_doc_titles]
-        hits = sum(1 for e in exp_t if any(e in ct for ct in cited_titles))
-        citation_accuracy = hits / max(len(exp_t), 1)
-
-    # Supersession / drift accuracy
-    if case.requires_supersession_reasoning or case.question_type in (
-        QuestionType.SUPERSESSION, QuestionType.CONTRADICTION_DRIFT, QuestionType.GUIDANCE_VS_BINDING
-    ):
-        kws = ["supersed", "replac", "amend", "binding", "non-binding", "brochure", "master direction", "current", "historical", "prevail"]
-        hits = sum(1 for kw in kws if kw in answer.lower())
-        supersession_acc = min(1.0, hits / 2.0)
-    else:
-        supersession_acc = 1.0
-
-    cross_doc_acc = (1.0 if len(retrieved_docs) >= 2 else 0.0) if case.requires_multiple_documents else 1.0
+    verified = verified_citations(citations, retrieved_chunks)
+    cited = [c["document_id"] for c in verified]
+    titles = [c["title"] for c in verified]
+    expected_absence = case.expect_abstention or case.question_type == QuestionType.INSUFFICIENT_EVIDENCE
+    excluded = []
+    if expected_absence:
+        excluded.extend(["recall_at_k", "precision_at_k", "mrr", "groundedness", "citation_accuracy"])
+    groundedness = len(verified) / max(1, len(citations))
+    citation_accuracy = _recall_at_k(cited, titles, case, len(cited))
+    correctness = float(abstained) if expected_absence else reference_f1(
+        " ".join(c["exact_snippet"] for c in verified), case.expected_answer
+    )
+    if case.question_type != QuestionType.SUPERSESSION:
+        excluded.append("supersession_accuracy")
+    if not case.requires_multiple_documents:
+        excluded.append("cross_document_accuracy")
+    cross_doc_acc = float(len(set(cited)) >= 2 and citation_accuracy == 1)
+    supersession_acc = float(citation_accuracy == 1 and any(
+        n.source_document_id in cited and n.target_document_id in cited
+        and n.relationship_type in ("REPLACES", "CONSOLIDATES", "SUPERSEDES", "AMENDS")
+        for n in notes
+    ))
 
     metrics = EvaluationMetrics(
         recall_at_k=round(recall, 4),
@@ -252,73 +205,14 @@ def run_evaluation_case(
         citations=citations,
         abstained=abstained,
         metrics=metrics,
+        excluded_metrics=excluded,
         latency=round(elapsed, 2),
     )
 
 
-def run_naive_rag_evaluation(
-    case: EvaluationCase,
-    embedding_provider=None,
-    k: int = 10,
-) -> EvaluationResult:
-    """System A — Naive RAG baseline (fixed-size naive chunks, vector search only)."""
-    start = time.time()
-    query_embedding = []
-    if embedding_provider:
-        try:
-            query_embedding = embedding_provider.embed_query(case.question)
-        except Exception:
-            pass
-
-    results = vector_search(
-        query_embedding=query_embedding,
-        top_k=k,
-        include_superseded=True,
-        chunking_strategy="naive",
-    )
-
-    retrieved_docs: List[str] = []
-    retrieved_titles: List[str] = []
-    for r in results:
-        did = r.get("document_id", "")
-        dt = r.get("metadata", {}).get("doc_title", "")
-        if did and did not in retrieved_docs:
-            retrieved_docs.append(did)
-            retrieved_titles.append(dt)
-
-    retrieved_chunks = [r.get("chunk_id", "") for r in results]
-    context = "\n\n".join((r.get("text") or "") for r in results[:5])
-    answer = f"[Naive RAG] Retrieved context:\n{context[:1000]}"
-    elapsed = (time.time() - start) * 1000
-
-    recall = _recall_at_k(retrieved_docs, retrieved_titles, case, k)
-    precision = _precision_at_k(retrieved_docs, retrieved_titles, case, k)
-    mrr = _mrr(retrieved_docs, retrieved_titles, case)
-    correctness = _answer_correctness_heuristic(answer, case, abstained=False)
-
-    metrics = EvaluationMetrics(
-        recall_at_k=round(recall, 4),
-        precision_at_k=round(precision, 4),
-        mrr=round(mrr, 4),
-        groundedness=0.0,  # Naive RAG provides no citation-locked claims
-        answer_correctness=round(correctness, 4),
-        citation_accuracy=0.0,
-        supersession_accuracy=0.0,
-        cross_document_accuracy=1.0 if (not case.requires_multiple_documents or len(retrieved_docs) >= 2) else 0.0,
-        latency_ms=round(elapsed, 2),
-    )
-
-    return EvaluationResult(
-        case_id=case.case_id,
-        system_name="naive_rag",
-        retrieved_documents=retrieved_docs,
-        retrieved_chunks=retrieved_chunks,
-        answer=answer,
-        citations=[],
-        abstained=False,
-        metrics=metrics,
-        latency=round(elapsed, 2),
-    )
+def run_naive_rag_evaluation(case: EvaluationCase, embedding_provider=None, k=10):
+    generator = AnswerGenerator(embedding_provider=embedding_provider, baseline=True)
+    return run_evaluation_case(case, "naive_rag", generator, embedding_provider, k=k)
 
 
 def run_full_evaluation(
@@ -363,18 +257,8 @@ def run_full_evaluation(
             results.append(result)
 
         n = len(results)
-        avg = EvaluationMetrics(
-            recall_at_k=round(sum(r.metrics.recall_at_k for r in results) / n, 4),
-            precision_at_k=round(sum(r.metrics.precision_at_k for r in results) / n, 4),
-            mrr=round(sum(r.metrics.mrr for r in results) / n, 4),
-            groundedness=round(sum(r.metrics.groundedness for r in results) / n, 4),
-            answer_correctness=round(sum(r.metrics.answer_correctness for r in results) / n, 4),
-            citation_accuracy=round(sum(r.metrics.citation_accuracy for r in results) / n, 4),
-            supersession_accuracy=round(sum(r.metrics.supersession_accuracy for r in results) / n, 4),
-            cross_document_accuracy=round(sum(r.metrics.cross_document_accuracy for r in results) / n, 4),
-            latency_ms=round(sum(r.metrics.latency_ms for r in results) / n, 2),
-        ) if n > 0 else EvaluationMetrics()
-
+        rows = [r.model_dump() for r in results]
+        avg = EvaluationMetrics(**{key: average_metric(rows, key) for key in EvaluationMetrics.model_fields})
         summaries[sys_name] = EvaluationSummary(
             system_name=sys_name,
             total_cases=n,

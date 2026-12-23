@@ -12,6 +12,9 @@ node_modules/
 *.log
 uploads/
 backend/uploads/
+.runtime/
+.local/
+.pytest_cache/
 *.pdf
 dist/
 build/

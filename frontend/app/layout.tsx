@@ -19,7 +19,7 @@ export default function RootLayout({
       <body className="bg-gray-950 text-gray-100 min-h-screen font-sans antialiased">
         <div className="flex min-h-screen">
           <Sidebar />
-          <main className="flex-1 ml-64 min-h-screen overflow-auto">{children}</main>
+          <main className="workspace">{children}</main>
         </div>
       </body>
     </html>

@@ -1,0 +1,148 @@
+"""Bounded local search index. Store source features only, never prompts or answers."""
+from collections import Counter, defaultdict
+from math import log
+from functools import lru_cache
+from threading import RLock
+from time import monotonic
+from urllib.parse import urlsplit
+
+import numpy as np
+
+from app.config import get_settings
+from app.database import Collections, get_sync_db, is_mock_db
+from app.retrieval.keyword_search import tokenize_query, _CHUNK_PROJECTION
+
+_lock = RLock()
+_cached = None
+_MAX_ROWS = 16000
+_MAX_AGE = 300
+
+
+def _copy_value(value):
+    """Clone nested MongoDB containers. BSON scalar fields are immutable."""
+    if isinstance(value, dict):
+        return {k: _copy_value(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_copy_value(v) for v in value]
+    return value
+
+
+class LocalIndex:
+    def __init__(self, rows):
+        self.rows = rows
+        self.text_lower = [(row.get("text") or "").lower() for row in rows]
+        self.heading_lower = [(row.get("section_title") or "").lower() for row in rows]
+        self.postings = defaultdict(dict)
+        self.lengths = []
+        self.documents = defaultdict(set)
+        vectors = defaultdict(list)
+        for i, row in enumerate(rows):
+            self.documents[row["document_id"]].add(i)
+            terms = tokenize_query(f"{row.get('section_title') or ''} {row.get('text') or ''}")
+            self.lengths.append(len(terms))
+            for term, freq in Counter(terms).items():
+                self.postings[term][i] = freq
+            vector = row.pop("embedding", None)
+            if vector:
+                vectors[len(vector)].append((i, vector))
+        self.vectors = {}
+        for dimension, items in vectors.items():
+            ids, matrix = zip(*items)
+            matrix = np.asarray(matrix, dtype=np.float32)
+            norms = np.linalg.norm(matrix, axis=1)
+            valid = norms > 0
+            self.vectors[dimension] = (np.asarray(ids)[valid], matrix[valid], norms[valid])
+
+        # Store only document-side features, bounded per index generation.
+        # Restrict caching to modest libraries and avoid holding old indexes.
+        self.group = lru_cache(maxsize=12)(self._group) if len(rows) <= 3000 else self._group
+
+    def _group(self, eligible):
+        members = set()
+        for did in eligible:
+            members.update(self.documents.get(did, ()))
+        avg = max(1, sum(self.lengths[i] for i in members) / max(1, len(members)))
+        factors = {i: 1.5 * (.25 + .75 * self.lengths[i] / avg) for i in members}
+        vector_rows = {}
+        for dim, (ids, matrix, norms) in self.vectors.items():
+            if len(members) < len(ids) // 3 and len(self.rows) <= 3000 and dim <= 512:
+                mask = np.isin(ids, list(members))
+                vector_rows[dim] = ids[mask], matrix[mask], norms[mask]
+        return members, factors, vector_rows
+
+    def lookup(self, eligible, query, embedding, k, keyword, *, for_fusion=False):
+        copy_row = dict if for_fusion else _copy_value
+        members, factors, subset = self.group(frozenset(eligible))
+        count = len(members)
+        if not count:
+            return [], []
+        vectors, words = [], []
+        if embedding and len(embedding) in self.vectors:
+            ids, matrix, norms = subset.get(len(embedding), self.vectors[len(embedding)])
+            q = np.asarray(embedding, dtype=np.float32)
+            length = np.linalg.norm(q)
+            if length:
+                similarities = np.einsum("ij,j->i", matrix, q / length) / norms
+                for pos in np.argsort(-similarities, kind="stable"):
+                    i = int(ids[pos])
+                    if i in members:
+                        vectors.append(dict(copy_row(self.rows[i]), vector_score=float(similarities[pos])))
+                        if len(vectors) == k:
+                            break
+        terms = set(tokenize_query(query)) if keyword else set()
+        if terms:
+            scores, hits = defaultdict(float), defaultdict(int)
+            for term in sorted(terms):
+                posting = self.postings.get(term, {})
+                matching = posting.keys() & members
+                idf = log(1 + (count - len(matching) + .5) / (len(matching) + .5))
+                for i in matching:
+                    tf = posting[i]
+                    scores[i] += idf * tf * 2.5 / (tf + factors[i])
+                    hits[i] += 1
+            phrase = query.strip().lower()
+            boosts = {"": 1.0}
+            for i in scores:
+                scores[i] *= .5 + .5 * hits[i] / len(terms)
+                if len(phrase) > 5 and phrase in self.text_lower[i]:
+                    scores[i] *= 1.35
+                heading = self.heading_lower[i]
+                if heading not in boosts:
+                    boosts[heading] = 1.2 if any(t in heading for t in terms) else 1.0
+                scores[i] *= boosts[heading]
+            for i in sorted(scores, key=lambda n: (-scores[n], n))[:k]:
+                words.append(dict(copy_row(self.rows[i]), keyword_score=scores[i],
+                                  token_coverage=hits[i] / len(terms)))
+        return vectors, words
+
+
+def current_index(documents=None):
+    """Validate local revisions once per request, before sharing a read-only index."""
+    global _cached
+    db = get_sync_db()
+    if not is_mock_db() and urlsplit(get_settings().mongodb_uri).hostname not in ("localhost", "127.0.0.1", "::1"):
+        return None
+    with _lock:
+        docs = documents if documents is not None else db[Collections.DOCUMENTS].find({}, {"document_id": 1, "updated_at": 1,
+                                                  "search_revision": 1, "index_pending": 1})
+        key = (db.client, db.name, tuple((d["_id"], d["document_id"], d.get("updated_at"),
+                                          d.get("search_revision"), d.get("index_pending")) for d in docs))
+        if not _cached or _cached[0] != key or monotonic() - _cached[1] > _MAX_AGE:
+            predicate = {"metadata.chunking_strategy": "structure_aware"}
+            collection = db[Collections.CHUNKS]
+            if collection.count_documents(predicate, limit=_MAX_ROWS + 1) > _MAX_ROWS:
+                return None
+            rows = list(collection.find(predicate, {**_CHUNK_PROJECTION, "embedding": 1}))
+            _cached = key, monotonic(), LocalIndex(rows)
+        index = _cached[2]
+    return index
+
+
+def local_lookup(filters, query, embedding, k, keyword, *, for_fusion=False, index_provider=None):
+    """Only accelerate local, document-filtered searches. Other predicates stay in Mongo."""
+    if set(filters) - {"_eligible", "as_of", "year", "document_id"} or "_eligible" not in filters:
+        return None
+    index = (index_provider or current_index)()
+    if index is None:
+        return None
+    return index.lookup(filters["_eligible"], query, embedding, k, keyword, for_fusion=for_fusion)

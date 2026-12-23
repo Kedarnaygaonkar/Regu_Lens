@@ -1,26 +1,28 @@
 # ReguLens Evaluation: Baseline (500/100) vs. Structure-Aware + Version-Aware
 
-- **Generated at**: 2026-12-21T08:11:46.343669+00:00
-- **Real Corpus**: 8 documents, 692 sections, 1151 structure-aware chunks, 512 baseline naive chunks (500 tok / 100 overlap)
-- **Ingestion Time**: 186.74s
-- **Duplicate Groups**: 36 exact, 24 near-duplicate (SimHash + RapidFuzz)
-- **Auto-Detected Relationship Links**: 0
+- **Generated at**: 2026-12-22T09:21:35.179867+00:00
+- **Real Corpus**: 8 documents, 700 sections, 1228 structure-aware chunks, 512 baseline naive chunks (500 tok / 100 overlap)
+- **Ingestion Time**: 183.47s
+- **Duplicate Groups**: 33 exact, 22 near-duplicate (SimHash + RapidFuzz)
+- **New relationship links**: 1 (1 from the reviewed catalogue)
 
-## Overall Metrics (k=10, 15 real-corpus cases)
+The detector uses reviewed hash pairs and identifier matches. Both systems use verified extracts. Reference F1 is lexical similarity, not human accuracy. Retrieval and citation means exclude abstention cases. Link and multi-source metrics use applicable cases only. A zero for a category with no applicable cases is a placeholder.
 
-| System | Recall@10 | Precision@10 | MRR | Groundedness | Answer Corr. | Citation Acc. | Supersession Acc. | Cross-Doc Acc. | Avg Latency (ms) |
+## Overall Metrics (k=10, 15 cases)
+
+| System | Recall@10 | Precision@10 | MRR | Quote fidelity | Reference F1 / abstention | Verified source coverage | Version link coverage | Multi-source coverage | Avg Latency (ms) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| naive_rag | 90.00% | 48.33% | 93.33% | 0.00% | 26.67% | 0.00% | 0.00% | 100.00% | 94.3 |
-| regulens | 90.00% | 53.89% | 95.00% | 59.09% | 70.00% | 70.00% | 90.00% | 100.00% | 324.8 |
+| naive_rag | 89.29% | 55.95% | 100.00% | 71.43% | 13.87% | 57.14% | 0.00% | 0.00% | 120.4 |
+| regulens | 96.43% | 67.26% | 94.64% | 92.86% | 27.93% | 89.29% | 100.00% | 80.00% | 565.0 |
 
 ## Per-Category Breakdown (ReguLens)
 
-| Category | Cases | Recall@10 | Precision@10 | Groundedness | Citation Acc. |
+| Category | Cases | Recall@10 | Precision@10 | Quote fidelity | Verified source coverage |
 |---|---:|---:|---:|---:|---:|
-| CITATION | 2 | 100.00% | 50.00% | 67.49% | 100.00% |
-| CROSS_DOCUMENT | 3 | 66.67% | 61.11% | 69.95% | 50.00% |
-| GUIDANCE_VS_BINDING | 1 | 50.00% | 25.00% | 50.00% | 0.00% |
-| INSUFFICIENT_EVIDENCE | 1 | 100.00% | 50.00% | 0.00% | 0.00% |
-| SINGLE_DOCUMENT | 5 | 100.00% | 63.33% | 67.38% | 90.00% |
-| SUPERSESSION | 1 | 100.00% | 50.00% | 33.33% | 50.00% |
-| TABLE_QUESTION | 2 | 100.00% | 41.66% | 60.66% | 100.00% |
+| CITATION | 2 | 100.00% | 50.00% | 100.00% | 75.00% |
+| CROSS_DOCUMENT | 3 | 100.00% | 100.00% | 100.00% | 100.00% |
+| GUIDANCE_VS_BINDING | 1 | 50.00% | 25.00% | 0.00% | 0.00% |
+| INSUFFICIENT_EVIDENCE | 1 | 0.00% | 0.00% | 0.00% | 0.00% |
+| SINGLE_DOCUMENT | 5 | 100.00% | 66.67% | 100.00% | 100.00% |
+| SUPERSESSION | 1 | 100.00% | 100.00% | 100.00% | 100.00% |
+| TABLE_QUESTION | 2 | 100.00% | 41.66% | 100.00% | 100.00% |\n

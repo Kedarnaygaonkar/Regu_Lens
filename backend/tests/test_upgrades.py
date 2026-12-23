@@ -173,10 +173,11 @@ class TestEndToEndRBIWorkflow:
         ans = ask_ok.json()
         assert not ans["abstained"]
         assert len(ans["citations"]) >= 1
-        assert ans["answer"].startswith((
-            "Relevant excerpts from binding RBI provisions:",
-            "Both binding RBI provisions",
-        ))
+        # The compact answer leads with the finding. Verify the rule and
+        # authority of its linked source instead of a fixed introductory line.
+        assert "no capitalisation of penal charges" in ans["answer"].lower()
+        assert ans["citations"][0]["binding_status"] == "binding"
+        assert "no capitalisation of penal charges" in ans["citations"][0]["exact_snippet"].lower()
         assert "[E1]" in ans["answer"]
         assert "[E1] (" not in ans["answer"]
         c0 = ans["citations"][0]

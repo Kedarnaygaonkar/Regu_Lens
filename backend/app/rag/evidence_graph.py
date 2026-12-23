@@ -52,7 +52,7 @@ def build_evidence_graph(
 
         # Document node
         if doc_id not in seen_docs:
-            doc_node_id = f"doc_{doc_id[:8]}"
+            doc_node_id = f"doc_{doc_id}"
             seen_docs[doc_id] = doc_node_id
             nodes.append(EvidenceNode(
                 node_id=doc_node_id,
@@ -61,12 +61,9 @@ def build_evidence_graph(
                 document_id=doc_id,
             ))
             # Link subquery → document
-            for sq_id in sq_node_ids:
-                edges.append({"from": sq_id, "to": doc_node_id, "label": "retrieved_from"})
 
-        # Section node
         if section_id and section_id not in seen_sections:
-            sec_node_id = f"sec_{section_id[:8]}"
+            sec_node_id = f"sec_{section_id}"
             seen_sections[section_id] = sec_node_id
             nodes.append(EvidenceNode(
                 node_id=sec_node_id,
@@ -78,7 +75,9 @@ def build_evidence_graph(
             edges.append({"from": seen_docs[doc_id], "to": sec_node_id, "label": "contains"})
 
         # Chunk node
-        chunk_node_id = f"chunk_{chunk_id[:8]}"
+        chunk_node_id = f"chunk_{chunk_id}"
+        for index in chunk.get("subquery_indices", [0] if len(sq_node_ids) == 1 else []):
+            edges.append({"from": sq_node_ids[index], "to": chunk_node_id, "label": "retrieved"})
         text_preview = chunk.get("text", "")[:80] + "…"
         nodes.append(EvidenceNode(
             node_id=chunk_node_id,
@@ -103,16 +102,15 @@ def build_evidence_graph(
         label="Generated Answer",
     ))
     # Link chunks to answer via claims
-    for citation in citations[:5]:
+    for citation in citations:
         chunk_claim_id = f"claim_{uuid.uuid4().hex[:6]}"
         nodes.append(EvidenceNode(
             node_id=chunk_claim_id,
             node_type="claim",
             label=citation.get("claim_supported", "")[:80],
         ))
-        doc_id = citation.get("document_id", "")
-        if doc_id in seen_docs:
-            edges.append({"from": seen_docs[doc_id], "to": chunk_claim_id, "label": "supports"})
+        source = "chunk_" + citation["chunk_id"]
+        edges.append({"from": source, "to": chunk_claim_id, "label": "supports"})
         edges.append({"from": chunk_claim_id, "to": answer_node_id, "label": "contributes_to"})
 
     return EvidenceGraph(nodes=nodes, edges=edges)

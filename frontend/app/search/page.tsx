@@ -30,6 +30,7 @@ export default function SearchPage() {
   const [results, setResults] = useState<ChunkResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [latency, setLatency] = useState(0);
+  const [asOf, setAsOf] = useState("");
   const [includeSuperseded, setIncludeSuperseded] = useState(false);
   const [sourceType, setSourceType] = useState("");
   const [searched, setSearched] = useState(false);
@@ -39,7 +40,7 @@ export default function SearchPage() {
     setLoading(true);
     setSearched(true);
     try {
-      const res = await search(q, 15, includeSuperseded, sourceType || undefined);
+      const res = await search(q, 15, includeSuperseded, sourceType || undefined, asOf);
       setResults(res.results || []);
       setLatency(res.latency_ms || 0);
     } catch {
@@ -86,7 +87,10 @@ export default function SearchPage() {
           <option value="brochure">Brochures</option>
           <option value="poster">Posters</option>
         </select>
-        <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: "#94a3b8" }}>
+        <label className="flex items-center gap-2 text-sm text-slate-300">
+            As of <input type="date" className="search-input px-2 py-1" value={asOf} onChange={e => setAsOf(e.target.value)} />
+          </label>
+          <label className="flex items-center gap-2 text-sm cursor-pointer" style={{ color: "#94a3b8" }}>
           <input
             type="checkbox"
             checked={includeSuperseded}

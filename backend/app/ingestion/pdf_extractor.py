@@ -130,7 +130,7 @@ def _ocr_pdf_page(page, dpi: int = 220) -> str:
 
 def _extract_with_pymupdf(pdf_path: str, enable_ocr: bool = True) -> ExtractedDocument:
     """Primary extraction using PyMuPDF with automatic per-page OCR fallback."""
-    import fitz  # PyMuPDF
+    import pymupdf as fitz  # PyMuPDF
 
     doc = fitz.open(pdf_path)
     filename = Path(pdf_path).name

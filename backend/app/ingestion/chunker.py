@@ -153,7 +153,7 @@ def _make_chunk(
         chunk_text=cleaned,
         page_number=page_number,
         page_start=page_number,
-        page_end=max(page_number, section.page_end if chunk_type == ChunkType.TABLE else page_number),
+        page_end=page_number,
         section_number=section.section_number,
         section_title=section.section_title,
         parent_section=section.section_path,
@@ -181,10 +181,8 @@ def structure_aware_chunk(
     global_chunk_index = 0
     seen_table_keys = set()
 
-    for section in sections:
-        sec_id = section_ids.get(section.section_number, str(uuid.uuid4()))
-
-        # 1. Tables — kept whole with structured headers & rows
+    for occurrence, section in enumerate(sections):
+        sec_id = section_ids.get(f"{occurrence}:occurrence") or section_ids.get(section.section_number) or str(uuid.uuid4())
         for table in section.tables:
             structured = _extract_structured_table(table)
             table_text = _table_to_markdown(structured)
@@ -249,7 +247,7 @@ def structure_aware_chunk(
                         global_chunk_index += 1
 
         # 3. Footnotes — chunk separately as `footnote`
-        for fn in section.footnotes:
+        for i, fn in enumerate(section.footnotes):
             fn = fn.strip()
             if fn:
                 chunks.append(
@@ -259,7 +257,7 @@ def structure_aware_chunk(
                         section=section,
                         section_id=sec_id,
                         chunk_index=global_chunk_index,
-                        page_number=section.page_start,
+                        page_number=section.footnote_pages[i] if i < len(section.footnote_pages) else section.page_start,
                         chunk_type=ChunkType.FOOTNOTE,
                         document_status=document_status,
                         effective_date=effective_date,
