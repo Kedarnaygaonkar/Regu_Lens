@@ -81,7 +81,7 @@ class RetrievalRequest(BaseModel):
 
 
 class QueryRequest(RetrievalRequest):
-    query: str
+    query: str = Field(min_length=1, max_length=4096)
     top_k: int = Field(default=10, ge=1, le=50)
     use_hybrid: bool = True
     include_superseded: bool = False
@@ -95,7 +95,7 @@ class SearchResponse(BaseModel):
 
 
 class AskRequest(RetrievalRequest):
-    question: str
+    question: str = Field(min_length=1, max_length=4096)
     document_id: Optional[str] = None  # Scope RAG to a single document (used on /documents/[id])
     top_k: int = Field(default=10, ge=1, le=50)
     include_superseded: bool = False

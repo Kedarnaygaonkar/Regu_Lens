@@ -150,7 +150,7 @@ export default function EvaluationPage() {
       <div className="flex items-start justify-between flex-wrap gap-4 mb-8">
         <div>
           <h1 className="text-3xl font-black mb-2">
-            <span className="gradient-text">Golden RBI Evaluation</span>
+            <span className="gradient-text">Test Answer Quality</span>
           </h1>
           <p style={{ color: "#94a3b8" }}>
             Compare {cases.length} RBI cases. Reference F1 measures wording overlap. Quote fidelity checks the stored passage. Scores exclude inapplicable cases.
@@ -158,10 +158,10 @@ export default function EvaluationPage() {
         </div>
         <div className="flex gap-2">
           <a href={getEvaluationExportUrl("markdown")} className="btn-secondary" target="_blank" rel="noreferrer">
-            Export (MD)
+            Download Results (Markdown)
           </a>
           <a href={getEvaluationExportUrl("json")} className="btn-secondary" target="_blank" rel="noreferrer">
-            Export (JSON)
+            Download Results (JSON)
           </a>
         </div>
       </div>
@@ -169,22 +169,22 @@ export default function EvaluationPage() {
       {/* Actions */}
       <div className="glass-card p-5 flex items-center gap-4 mb-6 flex-wrap">
         <button className="btn-secondary" onClick={handleSeed} disabled={seeding}>
-          {seeding ? "Seeding…" : "Seed Golden RBI Cases"}
+          {seeding ? "Adding questions…" : "Load Sample Questions"}
         </button>
         <select
           className="search-input px-4 py-2 text-sm"
           value={runSystem}
           onChange={(e) => setRunSystem(e.target.value)}
         >
-          <option value="both">Both Systems</option>
+          <option value="both">Compare Both Systems</option>
           <option value="regulens">ReguLens Only</option>
-          <option value="naive_rag">Naive RAG Only</option>
+          <option value="naive_rag">Basic Search Only</option>
         </select>
         <button className="btn-primary" onClick={handleRun} disabled={loading}>
-          {loading ? "Running…" : "Run Evaluation"}
+          {loading ? "Testing…" : "Run Tests"}
         </button>
         <p className="text-xs ml-auto" style={{ color: "#64748b" }}>
-          {cases.length} cases loaded
+          {cases.length} questions ready
         </p>
       </div>
 
@@ -206,7 +206,7 @@ export default function EvaluationPage() {
               <MetricBar label={"Multi-source coverage (" + results.regulens.multi + " eligible)"} value={results.regulens.metrics.cross_document_accuracy} />
               <MetricBar label={"Version link coverage (" + results.regulens.versions + " eligible)"} value={results.regulens.metrics.supersession_accuracy} />
               <p className="text-xs mt-2" style={{ color: "#06b6d4" }}>
-                Avg latency: {results.regulens.metrics.latency_ms.toFixed(1)}ms
+                Average response time: {results.regulens.metrics.latency_ms.toFixed(1)} ms
               </p>
             </div>
           ) : <div className="glass-card p-6 text-center"><p style={{ color: "#64748b" }}>Run ReguLens evaluation</p></div>}
@@ -215,7 +215,7 @@ export default function EvaluationPage() {
             <div className="glass-card p-6">
               <h2 className="font-bold text-white mb-4 flex items-center gap-2">
                 <span className="w-3 h-3 rounded-full" style={{ background: "#64748b" }} />
-                Naive RAG Baseline ({results.naive_rag.count} cases)
+                Basic Search ({results.naive_rag.count} questions)
               </h2>
               <MetricBar label="Recall@K" value={results.naive_rag.metrics.recall_at_k} />
               <MetricBar label="Precision@K" value={results.naive_rag.metrics.precision_at_k} />
@@ -226,12 +226,12 @@ export default function EvaluationPage() {
               <MetricBar label={"Multi-source coverage (" + results.naive_rag.multi + " eligible)"} value={results.naive_rag.metrics.cross_document_accuracy} />
               <MetricBar label={"Version link coverage (" + results.naive_rag.versions + " eligible)"} value={results.naive_rag.metrics.supersession_accuracy} />
               <p className="text-xs mt-2" style={{ color: "#94a3b8" }}>
-                Avg latency: {results.naive_rag.metrics.latency_ms.toFixed(1)}ms
+                Average response time: {results.naive_rag.metrics.latency_ms.toFixed(1)} ms
               </p>
             </div>
           ) : (
             <div className="glass-card p-6 text-center" style={{ opacity: 0.6 }}>
-              <p style={{ color: "#64748b" }}>Run naive_rag evaluation to compare</p>
+              <p style={{ color: "#64748b" }}>Run the basic search test to compare</p>
             </div>
           )}
         </div>
@@ -239,7 +239,7 @@ export default function EvaluationPage() {
 
       {/* Case breakdown */}
       <div className="glass-card p-6 mb-6">
-        <h2 className="font-bold text-white mb-4">Cases by Question Type</h2>
+        <h2 className="font-bold text-white mb-4">Questions by Topic</h2>
         <div className="flex flex-wrap gap-2">
           {Object.entries(typeCounts).map(([type, count]) => (
             <div
@@ -259,7 +259,7 @@ export default function EvaluationPage() {
 
       {/* Case list */}
       <div className="glass-card p-6">
-        <h2 className="font-bold text-white mb-4">Golden Evaluation Cases ({cases.length})</h2>
+        <h2 className="font-bold text-white mb-4">Test Questions ({cases.length})</h2>
         <div className="space-y-2">
           {cases.map((c) => (
             <div
@@ -281,7 +281,7 @@ export default function EvaluationPage() {
               </div>
               <p className="text-sm text-white">{c.question}</p>
               <p className="text-xs mt-1 italic" style={{ color: "#64748b" }}>
-                Expected: {c.expected_answer}
+                Expected answer: {c.expected_answer}
               </p>
             </div>
           ))}

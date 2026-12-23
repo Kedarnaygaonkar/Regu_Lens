@@ -43,6 +43,7 @@ export default function UploadPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file) { setError("Please select a PDF or poster image file"); return; }
+    if (file.size > 31 * 1024 * 1024) { setError("Choose a file up to 31 MiB."); return; }
     if (!title) { setError("Please enter a document title"); return; }
 
     setLoading(true);
@@ -82,17 +83,17 @@ export default function UploadPage() {
     <div className="p-8 max-w-2xl">
       <div className="mb-8">
         <h1 className="text-3xl font-black mb-2">
-          <span className="gradient-text">Upload RBI Document</span>
+          <span className="gradient-text">Add a Document</span>
         </h1>
         <p style={{ color: "#94a3b8" }}>
-          Ingest Master Directions, circulars, financial literacy brochures, or poster images with automatic OCR fallback.
+          Add an RBI or SEBI rule, circular, brochure, or poster so you can search it and ask questions about it.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} className="glass-card p-8 space-y-5">
         <div>
           <label className="block text-sm font-semibold mb-2" style={{ color: "#94a3b8" }}>
-            PDF or Poster Image *
+            Document file *
           </label>
           <div
             className="border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all"
@@ -102,7 +103,7 @@ export default function UploadPage() {
             <input
               id="file-input"
               type="file"
-              accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff,.txt"
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff,.txt,.md,.bmp"
               className="hidden"
               onChange={(e) => setFile(e.target.files?.[0] || null)}
             />
@@ -117,9 +118,9 @@ export default function UploadPage() {
             ) : (
               <div>
                 <p className="text-4xl mb-3" style={{ color: "#6366f1" }}>⬆</p>
-                <p className="font-semibold text-white">Drop PDF or poster image here</p>
+                <p className="font-semibold text-white">Choose a PDF, image, or text file</p>
                 <p className="text-sm mt-1" style={{ color: "#64748b" }}>
-                  Supports PDF, PNG, JPG, WEBP, TIF (OCR fallback enabled)
+                  Scanned PDFs and images can be read using text recognition.
                 </p>
               </div>
             )}
@@ -138,21 +139,21 @@ export default function UploadPage() {
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-semibold mb-2" style={{ color: "#94a3b8" }}>Source Type *</label>
+            <label className="block text-sm font-semibold mb-2" style={{ color: "#94a3b8" }}>Document type *</label>
             <select
               className="search-input w-full px-4 py-3"
               value={sourceType}
               onChange={(e) => handleSourceTypeChange(e.target.value)}
             >
-              <option value="master_direction">master_direction (Binding)</option>
-              <option value="circular">circular (Binding)</option>
-              <option value="amendment">amendment (Binding)</option>
-              <option value="sebi_circular">sebi_circular (Binding)</option>
-              <option value="policy">policy (Binding)</option>
-              <option value="product_terms">product_terms (Binding)</option>
-              <option value="brochure">brochure (Non-binding guidance)</option>
-              <option value="poster">poster (Non-binding guidance)</option>
-              <option value="annual_report">annual_report (Non-binding guidance)</option>
+              <option value="master_direction">Master direction (binding rule)</option>
+              <option value="circular">Circular (binding rule)</option>
+              <option value="amendment">Amendment (binding rule)</option>
+              <option value="sebi_circular">SEBI circular (binding rule)</option>
+              <option value="policy">Policy (binding rule)</option>
+              <option value="product_terms">Product terms (binding rule)</option>
+              <option value="brochure">Brochure (non-binding guidance)</option>
+              <option value="poster">Poster (non-binding guidance)</option>
+              <option value="annual_report">Annual report (guidance)</option>
             </select>
           </div>
           <div>
@@ -163,7 +164,7 @@ export default function UploadPage() {
               onChange={(e) => setStatus(e.target.value)}
             >
               {["CURRENT", "AMENDED", "PARTIALLY_SUPERSEDED", "SUPERSEDED", "GUIDANCE", "HISTORICAL", "UNKNOWN"].map((o) => (
-                <option key={o} value={o}>{o}</option>
+                <option key={o} value={o}>{o.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase())}</option>
               ))}
             </select>
           </div>
@@ -179,7 +180,7 @@ export default function UploadPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold mb-2" style={{ color: "#94a3b8" }}>Reference / Version</label>
+            <label className="block text-sm font-semibold mb-2" style={{ color: "#94a3b8" }}>Reference number or version</label>
             <input
               className="search-input w-full px-4 py-3"
               value={version}
@@ -190,7 +191,7 @@ export default function UploadPage() {
         </div>
 
         <div>
-          <label className="block text-sm font-semibold mb-2" style={{ color: "#94a3b8" }}>Official Source URL</label>
+          <label className="block text-sm font-semibold mb-2" style={{ color: "#94a3b8" }}>Link to the official document (optional)</label>
           <input
             className="search-input w-full px-4 py-3"
             value={sourceUrl}
@@ -227,7 +228,7 @@ export default function UploadPage() {
             onChange={(e) => setEnableOcr(e.target.checked)}
             className="accent-indigo-500"
           />
-          Enable Tesseract OCR fallback for scanned brochures / posters
+          Read text from scanned documents and images (OCR)
         </label>
 
         {error && (
@@ -237,7 +238,7 @@ export default function UploadPage() {
         )}
 
         <button type="submit" className="btn-primary w-full py-3 text-base" disabled={loading}>
-          {loading ? "Extracting & Indexing…" : "Upload & Ingest Document"}
+          {loading ? "Reading and saving document…" : "Upload Document"}
         </button>
       </form>
 
@@ -246,24 +247,24 @@ export default function UploadPage() {
           <div className="flex items-center gap-3 mb-4">
             <span className="text-2xl">✓</span>
             <h2 className="text-lg font-bold text-green-400">
-              {result.was_duplicate ? "Duplicate Detected — Skipped" : "Ingestion Complete"}
+              {result.was_duplicate ? "This document is already uploaded" : "Document added"}
             </h2>
           </div>
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
-              <p style={{ color: "#64748b" }}>Source Type / Binding</p>
-              <p className="font-semibold text-white">{String(result.source_type)} · {String(result.binding_status)}</p>
+              <p style={{ color: "#64748b" }}>Document type and authority</p>
+              <p className="font-semibold text-white">{String(result.source_type).replace(/_/g, " ")} · {String(result.binding_status).replace(/_/g, " ")}</p>
             </div>
             <div>
-              <p style={{ color: "#64748b" }}>Extraction Method</p>
+              <p style={{ color: "#64748b" }}>How the text was read</p>
               <p className="font-semibold text-cyan-400">{String(result.extraction_method)}</p>
             </div>
             <div>
-              <p style={{ color: "#64748b" }}>Sections / Chunks</p>
+              <p style={{ color: "#64748b" }}>Sections / text passages</p>
               <p className="font-bold text-indigo-400">{String(result.sections_created)} / {String(result.chunks_created)}</p>
             </div>
             <div>
-              <p style={{ color: "#64748b" }}>Elapsed</p>
+              <p style={{ color: "#64748b" }}>Time taken</p>
               <p className="font-bold text-cyan-400">{Number(result.elapsed_seconds).toFixed(2)}s</p>
             </div>
           </div>

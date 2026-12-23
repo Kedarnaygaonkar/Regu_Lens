@@ -94,18 +94,18 @@ export default function DetectionPage() {
       <div className="flex items-start justify-between gap-4 flex-wrap mb-8">
         <div>
           <h1 className="text-3xl font-black mb-2">
-            <span className="gradient-text">Guidance vs. Binding-Rule Drift</span>
+            <span className="gradient-text">Check Guidance Against Rules</span>
           </h1>
           <p style={{ color: "#94a3b8" }}>
-            Compare non-binding RBI brochures/posters against binding Master Directions & circulars to flag conflicts, gaps, and stale guidance.
+            Compare public-facing brochures and posters with official rules to find possible conflicts, missing information, or out-of-date advice.
           </p>
         </div>
         <div className="flex gap-2">
           <a href={getAuditExportUrl("markdown")} className="btn-secondary" target="_blank" rel="noreferrer">
-            Export Audit (MD)
+            Download Report (Markdown)
           </a>
           <a href={getAuditExportUrl("json")} className="btn-secondary" target="_blank" rel="noreferrer">
-            Export Audit (JSON)
+            Download Report (JSON)
           </a>
         </div>
       </div>
@@ -113,14 +113,14 @@ export default function DetectionPage() {
       {/* Controls */}
       <div className="glass-card p-4 mb-6 flex items-center gap-3 flex-wrap">
         <button className="btn-primary" onClick={loadReport} disabled={loading}>
-          {loading ? "Analyzing…" : "Run Drift Check"}
+          {loading ? "Checking documents…" : "Check for Issues"}
         </button>
         <button className="btn-secondary" onClick={handleScanDuplicates} disabled={scanningDups}>
-          {scanningDups ? "Scanning…" : `Scan Duplicates (${dupCount} groups)`}
+          {scanningDups ? "Looking for duplicates…" : `Find Duplicate Documents (${dupCount} groups)`}
         </button>
         {report && (
           <span className="ml-auto text-xs" style={{ color: "#64748b" }}>
-            Report {report.report_id} · {report.summary.binding_documents} binding vs {report.summary.guidance_documents} guidance docs
+            Report {report.report_id} · {report.summary.binding_documents} rule documents · {report.summary.guidance_documents} guidance documents
           </span>
         )}
       </div>
@@ -129,7 +129,7 @@ export default function DetectionPage() {
       {report && (
         <div className="grid grid-cols-4 gap-4 mb-6">
           {[
-            { label: "Total Findings", value: report.summary.total_findings, color: "#6366f1" },
+            { label: "Items to Review", value: report.summary.total_findings, color: "#6366f1" },
             { label: "Conflicts", value: report.summary.conflicts, color: "#ef4444" },
             { label: "Gaps", value: report.summary.gaps, color: "#f59e0b" },
             { label: "Stale Guidance", value: report.summary.stale_guidance, color: "#06b6d4" },
@@ -147,9 +147,9 @@ export default function DetectionPage() {
         {!report || report.findings.length === 0 ? (
           <div className="glass-card p-12 text-center">
             <p className="text-4xl mb-2">△</p>
-            <p className="text-white font-semibold mb-1">No drift findings yet</p>
+            <p className="text-white font-semibold mb-1">No issues to show yet</p>
             <p className="text-sm" style={{ color: "#64748b" }}>
-              Ingest both binding RBI Master Directions/circulars and non-binding brochures/posters to detect conflicts and gaps.
+              Add both official rules and related brochures or posters, then select “Check for Issues.”
             </p>
           </div>
         ) : (
@@ -159,23 +159,23 @@ export default function DetectionPage() {
               <div key={f.finding_id} className="glass-card p-6" style={{ borderColor: `${col}40` }}>
                 <div className="flex items-center gap-2 mb-2 flex-wrap">
                   <span className="badge" style={{ color: col, background: `${col}18`, borderColor: `${col}40` }}>
-                    {f.severity}
+                    {f.severity.toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase())}
                   </span>
                   <span className="badge" style={{ color: "#cbd5e1", borderColor: "rgba(255,255,255,0.18)" }}>
-                    {f.finding_type}
+                    {f.finding_type.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase())}
                   </span>
                   <h3 className="font-bold text-white text-sm">{f.title}</h3>
                 </div>
                 <p className="text-sm mb-3" style={{ color: "#cbd5e1" }}>{f.description}</p>
                 <p className="text-xs mb-4" style={{ color: "#10b981" }}>
-                  <strong>Recommendation:</strong> {f.recommendation}
+                  <strong>Suggested next step:</strong> {f.recommendation}
                 </p>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="p-3 rounded-lg" style={{ background: "rgba(6, 182, 212, 0.06)", border: "1px solid rgba(6, 182, 212, 0.2)" }}>
-                    <p className="text-xs font-bold mb-2" style={{ color: "#06b6d4" }}>Binding Rule Evidence</p>
+                    <p className="text-xs font-bold mb-2" style={{ color: "#06b6d4" }}>Official rule source</p>
                     {f.binding_evidence.length === 0 ? (
-                      <p className="text-xs" style={{ color: "#64748b" }}>None matched</p>
+                      <p className="text-xs" style={{ color: "#64748b" }}>No matching rule was found.</p>
                     ) : (
                       f.binding_evidence.map((ev, i) => (
                         <div key={i} className="text-xs mb-2">
@@ -186,9 +186,9 @@ export default function DetectionPage() {
                     )}
                   </div>
                   <div className="p-3 rounded-lg" style={{ background: "rgba(245, 158, 11, 0.06)", border: "1px solid rgba(245, 158, 11, 0.2)" }}>
-                    <p className="text-xs font-bold mb-2" style={{ color: "#f59e0b" }}>Guidance Brochure / Poster Evidence</p>
+                    <p className="text-xs font-bold mb-2" style={{ color: "#f59e0b" }}>Related brochure or poster</p>
                     {f.guidance_evidence.length === 0 ? (
-                      <p className="text-xs" style={{ color: "#64748b" }}>Missing from guidance material</p>
+                      <p className="text-xs" style={{ color: "#64748b" }}>This information was not found in the guidance document.</p>
                     ) : (
                       f.guidance_evidence.map((ev, i) => (
                         <div key={i} className="text-xs mb-2">

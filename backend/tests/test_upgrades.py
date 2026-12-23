@@ -173,6 +173,13 @@ class TestEndToEndRBIWorkflow:
         ans = ask_ok.json()
         assert not ans["abstained"]
         assert len(ans["citations"]) >= 1
+        # The compact answer leads with the finding. Verify the rule and
+        # authority of its linked source instead of a fixed introductory line.
+        assert "no capitalisation of penal charges" in ans["answer"].lower()
+        assert ans["citations"][0]["binding_status"] == "binding"
+        assert "no capitalisation of penal charges" in ans["citations"][0]["exact_snippet"].lower()
+        assert "[E1]" in ans["answer"]
+        assert "[E1] (" not in ans["answer"]
         c0 = ans["citations"][0]
         assert c0["doc_title"]
         assert c0["exact_snippet"]
@@ -245,3 +252,51 @@ class TestEndToEndRBIWorkflow:
         extracted = extract_image_file(str(poster_path))
         assert extracted.extraction_method == "ocr"
         assert "OTP" in extracted.full_text.upper() or "1930" in extracted.full_text
+
+
+def test_comparison_excerpt_preserves_ocr_fragments_and_marks_unreadable_text():
+    from app.detection.supersession_engine import _clean_comparison_excerpt
+
+    excerpt = _clean_comparison_excerpt("Video KYC (wh ovided) is available�.")
+
+    assert "wh ovided" in excerpt
+    assert "[unreadable]" in excerpt
+
+
+def test_document_comparison_returns_extraction_method(monkeypatch):
+    from app.database import Collections
+    from app.detection import supersession_engine
+
+    class Cursor(list):
+        def sort(self, *_args):
+            return self
+
+        def limit(self, count):
+            return self[:count]
+
+    class Collection:
+        def __init__(self, records):
+            self.records = records
+
+        def find_one(self, query, _projection=None):
+            return next((record for record in self.records if record["document_id"] == query["document_id"]), None)
+
+        def find(self, query, _projection=None):
+            return Cursor(record for record in self.records if record["document_id"] == query["document_id"])
+
+    docs = Collection([
+        {"document_id": "new", "title": "New", "status": "CURRENT", "metadata": {"extraction_method": "ocr"}},
+        {"document_id": "old", "title": "Old", "status": "AMENDED", "metadata": {"extraction_method": "pymupdf"}},
+    ])
+
+    class Database:
+        def __getitem__(self, collection):
+            if collection == Collections.DOCUMENTS:
+                return docs
+            return Collection([])
+
+    monkeypatch.setattr(supersession_engine, "get_sync_db", Database)
+    result = supersession_engine.compare_documents("new", "old")
+
+    assert result["source_document"]["extraction_method"] == "ocr"
+    assert result["target_document"]["extraction_method"] == "pymupdf"

@@ -541,3 +541,17 @@ def test_local_index_membership_and_stable_ties():
         expected = [str(i) for i in range(20) if str(i % 5) in group]
         for rows in [vec, kw]:
             assert [r["chunk_id"] for r in rows] == expected
+
+
+def test_browser_and_request_boundaries(client):
+    assert client.get("/health", headers={"host": "example.invalid"}).status_code == 400
+    assert client.post("/ask", headers={"origin": "https://example.invalid"}).status_code == 403
+    assert client.post("/ask", headers={"content-length": "2000000"}).status_code == 413
+    assert client.post("/ask", json={"question": "a" * 4097}).status_code == 422
+    assert client.post("/documents/upload", data={"title": "Example", "source_url": "file:///tmp/doc"},
+                       files={"file": ("sample.txt", b"Example")}).status_code == 422
+    assert client.get("/documents", params={"issuer": "["}).status_code == 200
+    assert client.options("/ask", headers={"Origin": "http://localhost:3000",
+                          "Access-Control-Request-Method": "POST"}).status_code == 200
+    assert client.get("/relationships/compare?source_id=a&target_id=a").status_code == 400
+    assert client.get("/relationships/compare?source_id=a&target_id=b").status_code == 404

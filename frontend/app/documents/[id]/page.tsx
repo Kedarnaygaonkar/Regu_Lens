@@ -3,7 +3,8 @@ import { DocumentAskBox } from "@/components/DocumentAskBox";
 import { notFound } from "next/navigation";
 
 function StatusBadge({ status }: { status: string }) {
-  return <span className={`badge status-${status.toLowerCase()}`}>{status}</span>;
+  const label = status.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return <span className={`badge status-${status.toLowerCase()}`}>{label}</span>;
 }
 
 export default async function DocumentDetailPage({
@@ -43,17 +44,17 @@ export default async function DocumentDetailPage({
                     borderColor: isBinding ? "rgba(6, 182, 212, 0.35)" : "rgba(245, 158, 11, 0.35)",
                   }}
                 >
-                  {isBinding ? "BINDING RULE" : "NON-BINDING GUIDANCE"}
+                  {isBinding ? "Binding rule" : "Non-binding guidance"}
                 </span>
               )}
               {document.source_type && (
                 <span className="badge" style={{ color: "#94a3b8", borderColor: "rgba(148,163,184,0.3)" }}>
-                  {document.source_type}
+                  {document.source_type.replace(/_/g, " ")}
                 </span>
               )}
               {extractionMethod && (
                 <span className="badge" style={{ color: "#818cf8", borderColor: "rgba(129,140,248,0.3)" }}>
-                  {extractionMethod}
+                  {String(extractionMethod).replace(/_/g, " ")}
                 </span>
               )}
             </div>
@@ -81,7 +82,7 @@ export default async function DocumentDetailPage({
             {document.effective_date && (
               <p>Effective: {new Date(document.effective_date).toLocaleDateString("en-IN")}</p>
             )}
-            <p>{document.section_count} sections · {document.chunk_count} chunks</p>
+            <p>{document.section_count} sections · {document.chunk_count} text passages</p>
           </div>
         </div>
         {document.summary && (
@@ -91,17 +92,17 @@ export default async function DocumentDetailPage({
         )}
       </div>
 
-      {/* Citation-locked Q&A scoped to this document */}
+      {/* Questions answered using only this document */}
       <DocumentAskBox documentId={id} title={title} />
 
-      {/* Relationships / Supersession */}
+      {/* Links to related or newer documents */}
       {rels && (rels.supersedes?.length > 0 || rels.superseded_by?.length > 0) && (
         <div className="glass-card p-6 mb-6">
-          <h2 className="text-lg font-bold text-white mb-4">Document Lineage</h2>
+          <h2 className="text-lg font-bold text-white mb-4">Related Documents and Updates</h2>
           {rels.superseded_by?.length > 0 && (
             <div className="mb-4">
               <p className="text-sm font-semibold mb-2" style={{ color: "#ef4444" }}>
-                Incoming Links (Amends / Supersedes / Clarifies this document):
+                Newer documents that update or explain this one:
               </p>
               {rels.superseded_by.map((r: { relationship_id: string; relationship_type: string; effective_from?: string; source_info: { document_id: string; title: string } }) => (
                 <a
@@ -122,7 +123,7 @@ export default async function DocumentDetailPage({
           {rels.supersedes?.length > 0 && (
             <div>
               <p className="text-sm font-semibold mb-2" style={{ color: "#10b981" }}>
-                Outgoing Links:
+                Earlier documents this one refers to:
               </p>
               {rels.supersedes.map((r: { relationship_id: string; relationship_type: string; confidence: number; effective_from?: string; target_info: { document_id: string; title: string } }) => (
                 <a
@@ -133,7 +134,7 @@ export default async function DocumentDetailPage({
                 >
                   <p className="font-semibold text-white text-sm">{r.target_info?.title}</p>
                   <p className="text-xs mt-1" style={{ color: "#64748b" }}>
-                    {r.relationship_type} · confidence: {(r.confidence * 100).toFixed(0)}%
+                    {r.relationship_type.replace(/_/g, " ").toLowerCase()} · Match confidence: {(r.confidence * 100).toFixed(0)}%
                     {r.effective_from && ` · effective from ${new Date(r.effective_from).toLocaleDateString("en-IN")}`}
                   </p>
                 </a>
@@ -146,10 +147,10 @@ export default async function DocumentDetailPage({
       {/* Sections */}
       <div className="glass-card p-6">
         <h2 className="text-lg font-bold text-white mb-4">
-          Extracted Sections ({sections.length})
+          Document Sections ({sections.length})
         </h2>
         {sections.length === 0 ? (
-          <p style={{ color: "#64748b" }}>No sections extracted.</p>
+          <p style={{ color: "#64748b" }}>No sections were found in this document.</p>
         ) : (
           <div className="space-y-3">
             {sections.slice(0, 30).map((sec: { section_id: string; section_number?: string; section_title?: string; page_start?: number; page_end?: number; text: string }) => (

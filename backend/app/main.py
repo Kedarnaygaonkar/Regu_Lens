@@ -7,7 +7,10 @@ import logging
 import os
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.responses import JSONResponse
+from starlette.datastructures import Headers
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
@@ -50,13 +53,45 @@ app = FastAPI(
     openapi_url="/openapi.json",
 )
 
+_ORIGINS = ["http://localhost:3000", "http://127.0.0.1:3000"]
+_MAX_BODY = 32 * 1024 * 1024
+
+
+class LocalRequests:
+    """Reject foreign browser writes and enforce limits before multipart parsing."""
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] in {"OPTIONS", "GET", "HEAD"}:
+            return await self.app(scope, receive, send)
+        headers = Headers(scope=scope)
+        origin = headers.get("origin")
+        same = f'{scope["scheme"]}://{headers.get("host")}'
+        if origin is not None and origin not in _ORIGINS and origin != same:
+            return await JSONResponse({"detail": "Origin denied"}, 403)(scope, receive, send)
+        limit = _MAX_BODY if scope["path"].rstrip("/") == "/documents/upload" else 1024 * 1024
+        size = headers.get("content-length", "0")
+        if not size.isdecimal() or len(size) > 10 or int(size) > limit:
+            return await JSONResponse({"detail": "Request too large"}, 413)(scope, receive, send)
+        total = 0
+
+        async def bounded():
+            nonlocal total
+            message = await receive()
+            total += len(message.get("body", b""))
+            if total > limit:
+                raise HTTPException(413, "Request too large")
+            return message
+        return await self.app(scope, bounded, send)
+
+
+app.add_middleware(LocalRequests)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "backend", "testserver"])
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
-    allow_credentials=True,
+    allow_origins=_ORIGINS,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

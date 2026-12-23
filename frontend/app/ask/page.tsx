@@ -60,7 +60,12 @@ interface AskResponse {
 }
 
 function StatusBadge({ status, abstained }: { status: string; abstained?: boolean }) {
-  const display = abstained ? "ABSTAINED" : status;
+  const colorKey = abstained ? "ABSTAINED" : status;
+  const display = abstained
+    ? "Not answered"
+    : status === "INSUFFICIENT_EVIDENCE"
+      ? "Not enough evidence"
+      : status.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
   const colors: Record<string, string> = {
     CURRENT: "#10b981",
     REVIEW_REQUIRED: "#eab308",
@@ -68,14 +73,20 @@ function StatusBadge({ status, abstained }: { status: string; abstained?: boolea
     HISTORICAL: "#6366f1",
     CONFLICTING: "#f59e0b",
     INSUFFICIENT_EVIDENCE: "#ef4444",
-    ABSTAINED: "#f59e0b",
+    "Not answered": "#f59e0b",
+    "Not enough evidence": "#ef4444",
   };
-  const col = colors[display] || "#64748b";
+  const col = colors[colorKey] || "#64748b";
   return (
     <span className="badge" style={{ color: col, background: `${col}18`, borderColor: `${col}40` }}>
       {display.replace(/_/g, " ")}
     </span>
   );
+}
+
+function formatSectionLabel(section?: string, sectionNumber?: string) {
+  const value = section?.trim() || (sectionNumber ? `§${sectionNumber}` : "");
+  return value.replace(/^§\s*/, "Section ");
 }
 
 const EXAMPLE_QUESTIONS = [
@@ -201,7 +212,7 @@ export default function AskPage() {
       {loading && (
         <div role="status" className="glass-card p-8 text-center">
           <div className="w-12 h-12 border-2 border-indigo-500 border-t-transparent rounded-full mx-auto mb-4 animate-spin" />
-          <p className="text-lg font-semibold text-white mb-1">Running hybrid retrieval & citation verification…</p>
+          <p className="text-lg font-semibold text-white mb-1">Finding relevant documents and checking the sources…</p>
         </div>
       )}
 
@@ -224,9 +235,15 @@ export default function AskPage() {
                 Evidence match: {Math.round((response.confidence || 0) * 100)}%
               </span>
               <span className="text-xs" style={{ color: "#64748b" }}>
-                {response.latency_ms.toFixed(0)}ms · {response.citations.length} citations · mode: {response.generation_mode || "extractive"}
+                {response.latency_ms.toFixed(0)} ms · {response.citations.length} sources
               </span>
             </div>
+
+            {response.generation_mode?.startsWith("local_extractive") && (
+              <p className="text-xs mb-4" style={{ color: "#94a3b8" }}>
+                This answer uses source excerpts rather than a generated summary. Configure a supported LLM provider in the backend to enable generated answers.
+              </p>
+            )}
 
             {response.abstention_reason && (
               <div className="rounded-lg p-3 mb-4 text-xs" style={{ background: "rgba(245, 158, 11, 0.1)", border: "1px solid rgba(245, 158, 11, 0.3)", color: "#fbbf24" }}>
@@ -259,7 +276,7 @@ export default function AskPage() {
           {/* Supersession Notes */}
           {response.supersession_notes?.length > 0 && (
             <div className="glass-card p-5">
-              <h3 className="font-bold text-white mb-3">Supersession & Relationship Notes</h3>
+              <h3 className="font-bold text-white mb-3">Notes about document updates</h3>
               <div className="space-y-2">
                 {response.supersession_notes.map((note, i) => (
                   <div
@@ -289,7 +306,7 @@ export default function AskPage() {
                       : "text-gray-400 hover:text-white"
                   }`}
                 >
-                  {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                  {tab === "citations" ? "Sources" : tab === "evidence" ? "Source text" : "Source links"}
                   {tab === "citations" && ` (${response.citations.length})`}
                   {tab === "evidence" && ` (${response.evidence?.length || 0})`}
                 </button>
@@ -328,7 +345,7 @@ export default function AskPage() {
                             </div>
                             <p className="text-xs mt-0.5" style={{ color: "#64748b" }}>
                               {cite.source_type || "document"}
-                              {cite.section ? ` · ${cite.section}` : ""}
+                              {cite.section ? ` · ${formatSectionLabel(cite.section)}` : ""}
                               {cite.page ? ` · page ${cite.page}` : ""}
                               {cite.confidence ? ` · match ${Math.round(cite.confidence * 100)}%` : ""}
                             </p>
@@ -353,7 +370,7 @@ export default function AskPage() {
                   })}
                   {response.citations.length === 0 && (
                     <p className="text-sm" style={{ color: "#64748b" }}>
-                      No citations — query abstained due to insufficient evidence.
+                      No source documents were found for this question.
                     </p>
                   )}
                 </div>
@@ -376,7 +393,7 @@ export default function AskPage() {
                           <span className={`badge status-${ev.document_status.toLowerCase()}`}>{ev.document_status}</span>
                         </div>
                         <span className="text-xs" style={{ color: "#64748b" }}>
-                          {ev.section_heading || (ev.section_number ? `§${ev.section_number}` : "")}
+                          {formatSectionLabel(ev.section_heading, ev.section_number)}
                           {ev.page_start ? ` · p.${ev.page_start}` : ""}
                           {ev.score !== undefined ? ` · score ${ev.score}` : ""}
                         </span>

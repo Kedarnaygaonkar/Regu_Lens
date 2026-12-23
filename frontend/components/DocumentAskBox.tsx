@@ -49,7 +49,7 @@ export function DocumentAskBox({ documentId, title }: { documentId: string; titl
 
   return (
     <div className="glass-card p-6 mb-6">
-      <h2 className="text-lg font-bold text-white mb-1">Ask This Document (Citation-Locked)</h2>
+      <h2 className="text-lg font-bold text-white mb-1">Ask About This Document</h2>
       <p className="text-xs mb-4" style={{ color: "#64748b" }}>
         Searches only <strong>{title}</strong>, including older versions. Check its status before relying on the excerpt.
       </p>
@@ -59,7 +59,7 @@ export function DocumentAskBox({ documentId, title }: { documentId: string; titl
           className="search-input flex-1 px-4 py-2.5 text-sm"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Ask about a clause, timeline, obligation, or figure in this document…"
+          placeholder="Ask about a rule, date, responsibility, or amount…"
           onKeyDown={(e) => e.key === "Enter" && handleAsk()}
         />
         <button className="btn-primary px-6" onClick={handleAsk} disabled={loading || !question.trim()}>
@@ -80,7 +80,9 @@ export function DocumentAskBox({ documentId, title }: { documentId: string; titl
                 background: response.abstained ? "#f59e0b18" : "#10b98118",
               }}
             >
-              {response.abstained ? "ABSTAINED" : response.status}
+              {response.abstained
+                ? "Not answered"
+                : response.status.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase())}
             </span>
             <span style={{ color: "#94a3b8" }}>
               Evidence match: {Math.round((response.confidence || 0) * 100)}% · {response.latency_ms.toFixed(0)}ms
@@ -96,7 +98,7 @@ export function DocumentAskBox({ documentId, title }: { documentId: string; titl
 
           {response.abstention_reason && (
             <p className="text-xs" style={{ color: "#fbbf24" }}>
-              Reason: {response.abstention_reason}
+              Why no answer was given: {response.abstention_reason}
             </p>
           )}
 

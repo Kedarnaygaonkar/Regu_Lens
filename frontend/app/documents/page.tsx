@@ -2,7 +2,8 @@ import { fetchDocuments } from "@/lib/api";
 import Link from "next/link";
 
 function StatusBadge({ status }: { status: string }) {
-  return <span className={`badge status-${status.toLowerCase()}`}>{status}</span>;
+  const label = status.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+  return <span className={`badge status-${status.toLowerCase()}`}>{label}</span>;
 }
 
 function BindingBadge({ binding }: { binding?: string }) {
@@ -17,7 +18,7 @@ function BindingBadge({ binding }: { binding?: string }) {
         borderColor: isBinding ? "rgba(6, 182, 212, 0.35)" : "rgba(245, 158, 11, 0.35)",
       }}
     >
-      {isBinding ? "BINDING" : "GUIDANCE"}
+      {isBinding ? "Binding rule" : "Non-binding guidance"}
     </span>
   );
 }
@@ -44,15 +45,15 @@ export default async function DocumentsPage({
             <span className="gradient-text">Document Library</span>
           </h1>
           <p style={{ color: "#94a3b8" }}>
-            {data.total} RBI regulatory documents & literacy materials indexed
+            {data.total} RBI rules, circulars, and learning materials available
           </p>
         </div>
-        <Link href="/upload" className="btn-primary">+ Upload Document</Link>
+        <Link href="/upload" className="btn-primary">+ Add a Document</Link>
       </div>
 
       {/* Filters */}
       <div className="glass-card p-4 mb-6 flex flex-wrap gap-2 items-center">
-        <span className="text-xs uppercase mr-2" style={{ color: "#64748b" }}>Source:</span>
+        <span className="text-xs uppercase mr-2" style={{ color: "#64748b" }}>Document type:</span>
         {["", "master_direction", "circular", "brochure", "poster"].map((st) => (
           <Link
             key={st || "all-src"}
@@ -63,7 +64,7 @@ export default async function DocumentsPage({
                 : "text-gray-400 hover:text-white"
             }`}
           >
-            {st ? st.replace(/_/g, " ") : "All Sources"}
+            {st ? st.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) : "All types"}
           </Link>
         ))}
         <span className="text-xs uppercase ml-4 mr-2" style={{ color: "#64748b" }}>Status:</span>
@@ -77,7 +78,7 @@ export default async function DocumentsPage({
                 : "text-gray-400 hover:text-white"
             }`}
           >
-            {s}
+            {s === "CURRENT" ? "Current" : s === "AMENDED" ? "Amended" : "Older / replaced"}
           </Link>
         ))}
       </div>
@@ -87,7 +88,7 @@ export default async function DocumentsPage({
           <p className="text-5xl mb-4">◫</p>
           <p className="text-xl font-bold text-white mb-2">No documents found</p>
           <p style={{ color: "#64748b" }}>
-            <Link href="/upload" style={{ color: "#6366f1" }}>Upload your first RBI document →</Link>
+            <Link href="/upload" style={{ color: "#6366f1" }}>Add a document to get started →</Link>
           </p>
         </div>
       ) : (
@@ -123,12 +124,12 @@ export default async function DocumentsPage({
                   {doc.issuer} · {doc.source_type || doc.document_type}
                   {doc.version && ` · ${doc.version}`}
                   {(doc.effective_date || doc.publication_date) &&
-                    ` · Effective: ${new Date(doc.effective_date || doc.publication_date!).toLocaleDateString("en-IN")}`}
+                    ` · In effect from: ${new Date(doc.effective_date || doc.publication_date!).toLocaleDateString("en-IN")}`}
                 </p>
               </div>
               <div className="text-right text-xs ml-6" style={{ color: "#64748b" }}>
                 <p>{doc.section_count ?? 0} sections</p>
-                <p>{doc.chunk_count ?? 0} chunks</p>
+                <p>{doc.chunk_count ?? 0} text passages</p>
               </div>
             </Link>
           ))}
